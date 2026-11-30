@@ -44,7 +44,7 @@ Tallene stammer fra [`results.md`](results.md), som `compare.py` genererer ud fr
 
 **RAG er stadig afgørende.** Uden eksempler svarede `qwen:0.5b` med arealet som husleje (85 m² → 85 kr.) og fik en MAE på 16.467 kr. `qwen3.5:2b` gav beløb i den rigtige størrelsesorden, men ustabilt, fx 2.850 kr. for 117 m², og fik en MAE på 5.956 kr. Retrieval giver modellerne skalaen og noget konkret at vælge imellem, og den større model udnytter eksemplerne bedre.
 
-**Hvornår hvad?** Ved numerisk input med en stabil sammenhæng er en specialiseret model at foretrække. Den er mere præcis, kan forklares med to tal og svarer på mikrosekunder frem for sekunder. LLM + RAG giver mere mening ved ustruktureret input som annoncetekster, når svaret skal forklares i naturligt sprog, eller når der er få eksempler, men meget baggrundsviden.
+**Hvornår hvad?** Selv når `qwen3.5:2b` kommer tæt på, er en specialiseret model at foretrække ved numerisk input med en stabil sammenhæng. Den kan forklares med to tal og svarer på mikrosekunder frem for sekunder. LLM + RAG giver mere mening ved ustruktureret input som annoncetekster, når svaret skal forklares i naturligt sprog, eller når der er få eksempler, men meget baggrundsviden.
 
 **Begrænsninger og næste skridt.** Seks testcases giver en usikker MAE, 290 af 300 rækker er genererede med en endnu udokumenteret metode, og begge LLM'er er små (0,5B og 2B parametre). Kun én prompt og ét input er afprøvet, så beliggenhed, værelser og stand indgår ikke. `qwen3.5:2b` kan ræsonnere før svaret (thinking), men det er slået fra her. I en prøve med thinking slået til gav det første kald et tomt svar, så vi droppede det. De oplagte forbedringer er at hente eksempler efter afstand i areal frem for tekstlighed og at samle flere rigtige annoncer.
 
