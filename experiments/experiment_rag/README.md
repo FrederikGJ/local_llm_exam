@@ -44,7 +44,7 @@ python -m experiments.experiment_rag.llm_rag_predict --llm qwen3.5:2b --no-think
 
 Hver kørsel bygger RAG-samlingen, spørger LLM'en med og uden RAG og gemmer `predictions_llm_<label>.csv` og `retrieval_log_<label>.md`. `../compare.py` samler alle kørsler i én tabel. `--no-think` slår ræsonnement fra for thinking-modeller og ignoreres af andre. Brug `-k` til et andet antal eksempler og `--ollama-url` ved en anden port.
 
-Notebook med de samme trin, tabeller og grafer. Den er skrevet til `qwen:0.5b`-kørslen og kalder `rag-llm`, som nu er `qwen3.5:2b` med thinking slået til. Den skal derfor rettes, før den køres igen:
+Notebook med de samme trin for begge modeller, tabeller og grafer:
 
 ```bash
 jupyter notebook experiments/experiment_rag/llm_rag.ipynb

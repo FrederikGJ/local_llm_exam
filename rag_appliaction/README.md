@@ -135,6 +135,13 @@ Tærsklerne er valgt ud fra 67 håndmærkede spørgsmål i [`evaluate_scope.py`]
 python -m rag_appliaction.evaluate_scope
 ```
 
+Trin 3 er testet i én kørsel med `qwen3.5:2b` på de 7 spørgsmål, der slap igennem retrieval, og 4 kontrolspørgsmål, som kilderne kan besvare:
+
+- **3 af 7 blev `no_match`.** Modellen svarede `NO_ANSWER` på skat i Tyskland, flytning til Canada og billigste mobilabonnement. Den skriver det ofte inde i en sætning, så backenden leder efter ordet hvor som helst i svaret.
+- **2 af 7 blev bløde afvisninger.** Ved åbningstider og registrering af en båd skrev modellen med egne ord, at kilderne ikke dækker spørgsmålet, men uden `NO_ANSWER`. De fik derfor status `answered`.
+- **2 af 7 fik et svar, de ikke skulle have.** Ved togkortet henviste modellen til Rejseplanen. Ved »What is the best gym in Aarhus?« opfandt den navne på fitnesscentre og henviste til en kilde, der ikke nævner dem.
+- **Alle 4 kontrolspørgsmål blev besvaret** med henvisninger.
+
 ## Prompt og 4T
 
 Prompten står i [`prompts.py`](prompts.py). Kilderne sendes nummererede i brugerbeskeden, fx `[1] Rules and rights - when working in Denmark (Page 4)` efterfulgt af teksten.
@@ -179,7 +186,7 @@ Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP
 
 ## Begrænsninger
 
-- **Svarene er langsomme uden GPU.** Med standardmodellen `qwen3.5:2b` tog et svar 30-50 sekunder på en laptop uden GPU. Afvisninger, der stoppes ved retrieval, tager under et sekund. Modellen tænker som standard før svaret. `llm.py` slår det fra (`think: false`), fordi den ellers brugte hele token-loftet på at tænke og gav et tomt svar.
-- **Modellen bestemmer kvaliteten.** Med `qwen3.5:2b` svarede appen med `[n]`-henvisninger og på spørgsmålets sprog, og svarene var stort set rigtige i vores stikprøver. Den først brugte `qwen:0.5b-chat-v1.5-q2_K` fik de samme kilder, men svarede ofte forkert. På »Can I get a CPR number if I live in an Airbnb?« svarede den ja, selvom kilden siger nej. Den gentog sig selv og overholdt hverken `[n]` eller `NO_ANSWER`. Hvor pålideligt `qwen3.5:2b` svarer `NO_ANSWER`, er ikke målt systematisk.
+- **Svarene er langsomme uden GPU.** Med standardmodellen `qwen3.5:2b` tog et svar 10-50 sekunder på en laptop uden GPU. Afvisninger, der stoppes ved retrieval, tager under et sekund. Modellen tænker som standard før svaret. `llm.py` slår det fra (`think: false`), fordi den ellers brugte hele token-loftet på at tænke og gav et tomt svar.
+- **Modellen bestemmer kvaliteten.** Med `qwen3.5:2b` svarede appen med `[n]`-henvisninger og på spørgsmålets sprog, og svarene var stort set rigtige i vores stikprøver. Den først brugte `qwen:0.5b-chat-v1.5-q2_K` fik de samme kilder, men svarede ofte forkert. På »Can I get a CPR number if I live in an Airbnb?« svarede den ja, selvom kilden siger nej. Den gentog sig selv og overholdt hverken `[n]` eller `NO_ANSWER`. Også `qwen3.5:2b` fanger kun en del af de spørgsmål, kilderne ikke dækker, og kan opfinde detaljer (se testen under Out-of-scope og no-match).
 - **Den generelle vidensbase har ingen links.** Dens 235 af 587 chunks får `url: null`. Får hvert afsnit en kildelinje, kan `rag.ingest` gemme den som `source_url`.
 - **Tærsklerne er kalibreret på få spørgsmål** og skal tjekkes igen med `evaluate_scope.py`, hvis biblioteket eller embeddingmodellen ændres.
