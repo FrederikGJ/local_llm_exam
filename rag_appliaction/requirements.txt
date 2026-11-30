@@ -1,0 +1,3 @@
+# Backend-API'et (rag_appliaction/). RAG-logikken og rag/ bruger kun standardbiblioteket.
+fastapi>=0.165
+uvicorn>=0.55

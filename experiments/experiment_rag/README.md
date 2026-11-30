@@ -10,7 +10,7 @@ Anden halvdel af sammenligningsøvelsen. Den lokale LLM forudsiger husleje ud fr
 | Lager | `.cache/rag/rent_examples.sqlite3`. Samme tabeller som `rag.ingest` (`rag_index`, `rag_chunks`), men en separat fil, så eksemplerne ikke blandes med vidensbiblioteket. |
 | Embeddings | `bge-m3` via Ollama, samme klient som `rag.ingest` (`rag.embeddings.embed_texts`). |
 | Retrieval | Søgeteksten `Apartment in Copenhagen, <areal> m². Monthly rent:` embeddes. Alle 294 eksempler rangeres efter cosine similarity, og top 5 kommer med i prompten. |
-| LLM | `rag-llm` (som standard `qwen:0.5b-chat-v1.5-q2_K`). `temperature 0` og `seed 42`, så kørslen kan gentages. |
+| LLM | `qwen:0.5b-chat-v1.5-q2_K`, som var `rag-llm`, da målingerne blev lavet. `temperature 0` og `seed 42`, så kørslen kan gentages. |
 | Svarformat | Ollamas structured output (`format` med et JSON-schema) tvinger svaret til `{"monthly_rent_dkk": <heltal>}`. |
 | Uden RAG | Samme LLM og systemprompt, men uden eksempler. Bruges til at se, hvad retrieval ændrer. |
 
@@ -41,7 +41,7 @@ Script fra projektroden:
 python -m experiments.experiment_rag.llm_rag_predict
 ```
 
-Det bygger RAG-samlingen, spørger LLM'en med og uden RAG og gemmer `predictions_llm.csv` og `retrieval_log.md`. Brug `--llm` til en anden model, `-k` til et andet antal eksempler og `--ollama-url` ved en anden port.
+Det bygger RAG-samlingen, spørger LLM'en med og uden RAG og gemmer `predictions_llm.csv` og `retrieval_log.md`. `rag-llm` peger nu på `qwen3.5:2b`. Målingerne gentages med `--llm qwen:0.5b-chat-v1.5-q2_K`, efter at modellen er hentet med `docker compose exec ollama ollama pull qwen:0.5b-chat-v1.5-q2_K` i `ollama/`. Brug `--llm` til en anden model, `-k` til et andet antal eksempler og `--ollama-url` ved en anden port.
 
 Notebook med de samme trin, tabeller og grafer:
 

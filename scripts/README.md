@@ -4,7 +4,7 @@ Hjælpescripts til projektet.
 
 ## pdf_to_txt.py
 
-Trækker teksten ud af PDF'erne i `viden_pdf/` og gemmer dem som `viden_bibliotek/pdf_<navn>.txt`.
+Trækker teksten ud af PDF'erne i `viden_pdf/` og gemmer dem som `rag_appliaction/viden_bibliotek/pdf_<navn>.txt`.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
