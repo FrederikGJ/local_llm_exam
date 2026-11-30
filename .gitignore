@@ -132,6 +132,7 @@ Desktop.ini
 
 
 # =========================
-# lokal terminal-app til at teste LLM'en
+# lokal terminal-app til at teste LLM'en + noter
 # =========================
 /local_test
+/local_test_and_NOTES
