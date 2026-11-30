@@ -1,6 +1,6 @@
 # Lokal LLM (Ollama i Docker)
 
-Kører Ollama i Docker. Som standard bruges `qwen3.5:2b` (~2,7 GB). Den kører på en laptop uden GPU, men et svar fra RAG-appen tager så 30-50 sekunder. Med en NVIDIA-GPU går det hurtigere (se nedenfor). Modellen kan ræsonnere før svaret (thinking). RAG-backenden slår det fra, fordi ræsonnementet ellers kan bruge hele svarets token-loft.
+Kører Ollama i Docker. Som standard bruges `qwen3.5:2b` (~2,7 GB). Den kører på en laptop uden GPU, men et svar fra RAG-appen tager så 10-50 sekunder. Med en NVIDIA-GPU går det hurtigere (se nedenfor). Modellen kan ræsonnere før svaret (thinking). RAG-backenden slår det fra, fordi ræsonnementet ellers kan bruge hele svarets token-loft.
 
 ## Start
 

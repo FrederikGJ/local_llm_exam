@@ -1,10 +1,10 @@
 """Compare linear regression and the local LLM + RAG on the same test cases.
 
-Reads the actual rents from the test rows in regression/dataset.csv and the saved predictions
-from regression/predictions_regression.csv and experiment_rag/predictions_llm.csv.
+Reads the actual rents from the test rows in regression/dataset.csv, the regression predictions from
+regression/predictions_regression.csv and one experiment_rag/predictions_llm_<label>.csv per LLM run.
 Prints a results table with absolute errors and MAE, and saves it as results.md.
 
-Run from the project root after the two experiments:  python experiments/compare.py
+Run from the project root after the experiments:  python experiments/compare.py
 """
 
 import csv
@@ -12,6 +12,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results.md"
+LLM_DIR = HERE / "experiment_rag"
+PREFIX = "predictions_llm_"
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -23,48 +25,62 @@ def kroner(amount: float) -> str:
     return f"{amount:,.0f}".replace(",", ".") + " kr."
 
 
+def by_area(rows: list[dict[str, str]], column: str, areas: set[str], source: Path) -> dict[str, float]:
+    found = {row["area_m2"]: float(row[column]) for row in rows}
+    if set(found) != areas:
+        raise SystemExit(f"Testrækkerne i {source.name} passer ikke med dataset.csv. Kør eksperimentet igen.")
+    return found
+
+
 def main() -> None:
     test = [row for row in read_csv(HERE / "regression" / "dataset.csv") if row["split"] == "test"]
-    regression = read_csv(HERE / "regression" / "predictions_regression.csv")
-    llm = read_csv(HERE / "experiment_rag" / "predictions_llm.csv")
-    if not (len(test) == len(regression) == len(llm)) or any(
-        actual["area_m2"] != reg["area_m2"] or actual["area_m2"] != llm_row["area_m2"]
-        for actual, reg, llm_row in zip(test, regression, llm)
-    ):
-        raise SystemExit("Testrækkerne passer ikke sammen. Kør begge eksperimenter igen.")
+    areas = {row["area_m2"] for row in test}
+    regression_file = HERE / "regression" / "predictions_regression.csv"
+    methods = {"Regression": by_area(read_csv(regression_file), "predicted_rent_dkk", areas, regression_file)}
 
-    methods = {
-        "Regression": [float(row["predicted_rent_dkk"]) for row in regression],
-        "LLM + RAG": [float(row["llm_rag_rent_dkk"]) for row in llm],
-        "LLM uden RAG": [float(row["llm_no_rag_rent_dkk"]) for row in llm],
-    }
-    actuals = [float(row["monthly_rent_dkk"]) for row in test]
+    runs = sorted(LLM_DIR.glob(f"{PREFIX}*.csv"), key=lambda path: path.stem)
+    if not runs:
+        raise SystemExit(f"Ingen {PREFIX}*.csv i {LLM_DIR.name}/. Kør llm_rag_predict først.")
+    for path in runs:
+        label = path.stem.removeprefix(PREFIX)
+        rows = read_csv(path)
+        methods[f"{label} + RAG"] = by_area(rows, "llm_rag_rent_dkk", areas, path)
+        methods[f"{label} uden RAG"] = by_area(rows, "llm_no_rag_rent_dkk", areas, path)
 
-    header = "| Areal | Type | Faktisk | " + " | ".join(
-        f"{name} | Fejl ({name})" for name in methods
-    ) + " |"
-    lines = [header, "|---:|---|---:|" + "---:|---:|" * len(methods)]
-    order = sorted(range(len(test)), key=lambda index: float(test[index]["area_m2"]))
-    for index in order:
-        row = test[index]
-        kind = "rigtig" if row["data_type"] == "real" else "genereret"
-        cells = [f"{row['area_m2']} m²", kind, kroner(actuals[index])]
-        for predictions in methods.values():
-            cells += [kroner(predictions[index]), kroner(abs(predictions[index] - actuals[index]))]
+    actual = {row["area_m2"]: float(row["monthly_rent_dkk"]) for row in test}
+    errors = {name: {area: abs(predicted[area] - actual[area]) for area in areas} for name, predicted in methods.items()}
+    mae = {name: sum(error.values()) / len(areas) for name, error in errors.items()}
+
+    lines = [
+        "| Areal | Type | Faktisk | " + " | ".join(methods) + " |",
+        "|---:|---|---:|" + "---:|" * len(methods),
+    ]
+    for row in sorted(test, key=lambda row: float(row["area_m2"])):
+        area = row["area_m2"]
+        best = min(error[area] for error in errors.values())
+        cells = [f"{area} m²", "rigtig" if row["data_type"] == "real" else "genereret", kroner(actual[area])]
+        for name, predicted in methods.items():
+            cell = f"{kroner(predicted[area])} ({kroner(errors[name][area])})"
+            cells.append(f"**{cell}**" if errors[name][area] == best else cell)
         lines.append("| " + " | ".join(cells) + " |")
-
-    mae_cells = ["**MAE**", "", ""]
-    for predictions in methods.values():
-        mae = sum(abs(p - a) for p, a in zip(predictions, actuals)) / len(actuals)
-        mae_cells += ["", f"**{kroner(mae)}**"]
-    lines.append("| " + " | ".join(mae_cells) + " |")
+    best_mae = min(mae.values())
+    lines.append("| **MAE** | | | " + " | ".join(
+        f"**{kroner(value)}**" if value == best_mae else kroner(value) for value in mae.values()
+    ) + " |")
 
     table = "\n".join(lines)
     print(table)
+    run_list = "\n".join(
+        f"- `{path.stem.removeprefix(PREFIX)}`: model og svar i "
+        f"[`retrieval_log_{path.stem.removeprefix(PREFIX)}.md`](experiment_rag/retrieval_log_{path.stem.removeprefix(PREFIX)}.md)"
+        for path in runs
+    )
     RESULTS.write_text(
         "# Resultater · regression vs. lokal LLM + RAG\n\n"
         "Genereres af `python experiments/compare.py`. Overskriv ikke i hånden.\n\n"
-        f"Fejl = |forudsagt − faktisk|. MAE = gennemsnittet af fejlene over de {len(test)} testcases.\n\n"
+        f"Hver celle er forudsagt husleje med fejlen |forudsagt − faktisk| i parentes. Fed er mindste fejl i rækken. "
+        f"MAE er gennemsnittet af fejlene over de {len(test)} testcases.\n\n"
+        f"LLM-kørsler:\n\n{run_list}\n\n"
         f"{table}\n",
         encoding="utf-8",
     )

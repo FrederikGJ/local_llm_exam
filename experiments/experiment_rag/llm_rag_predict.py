@@ -7,15 +7,18 @@
 3. For each test area: embed the question, rank the stored rows by cosine similarity, take top-k.
 4. Ask the local LLM with the retrieved examples (LLM + RAG) and without them (LLM alone).
    The LLM only sees text. It never calls the regression model or runs any code.
-5. Save predictions_llm.csv and retrieval_log.md (what was retrieved and what the LLM answered).
+5. Save predictions_llm_<label>.csv and retrieval_log_<label>.md (what was retrieved and what the
+   LLM answered). Each model gets its own files, so runs with different models sit side by side.
 
-Run from the project root:  python -m experiments.experiment_rag.llm_rag_predict
+Run from the project root, e.g.:
+    python -m experiments.experiment_rag.llm_rag_predict --llm qwen3.5:2b --no-think --label qwen3.5-2b
 """
 
 import argparse
 import csv
 import json
 import math
+import re
 import sqlite3
 import sys
 from contextlib import closing
@@ -30,8 +33,6 @@ from rag.ingest import ROOT, Chunk, write_store
 HERE = Path(__file__).resolve().parent
 DATASET = ROOT / "experiments" / "regression" / "dataset.csv"
 DEFAULT_DATABASE = ROOT / ".cache" / "rag" / "rent_examples.sqlite3"
-PREDICTIONS = HERE / "predictions_llm.csv"
-RETRIEVAL_LOG = HERE / "retrieval_log.md"
 DEFAULT_LLM = "rag-llm"
 DEFAULT_TOP_K = 5
 BATCH_SIZE = 32
@@ -122,7 +123,8 @@ def retrieve(db: Path, query: str, k: int, url: str) -> list[tuple[float, str, s
     return sorted(scored, key=lambda hit: hit[0], reverse=True)[:k]
 
 
-def ask_llm(user_prompt: str, system_prompt: str, model: str, url: str) -> tuple[int, str]:
+def ask_llm(user_prompt: str, system_prompt: str, model: str, url: str, think: bool | None = None) -> tuple[int, str]:
+    """think=False turns reasoning off for thinking models. None leaves the model's default."""
     body = {
         "model": model,
         "messages": [
@@ -133,6 +135,8 @@ def ask_llm(user_prompt: str, system_prompt: str, model: str, url: str) -> tuple
         "format": ANSWER_SCHEMA,
         "options": {"temperature": 0, "seed": 42},
     }
+    if think is not None:
+        body["think"] = think
     request = Request(
         f"{url.rstrip('/')}/api/chat",
         data=json.dumps(body).encode("utf-8"),
@@ -176,7 +180,14 @@ def main() -> int:
     parser.add_argument("--embed-model", default=DEFAULT_EMBED_MODEL)
     parser.add_argument("--db", type=Path, default=DEFAULT_DATABASE)
     parser.add_argument("-k", "--top-k", type=int, default=DEFAULT_TOP_K)
+    parser.add_argument("--no-think", action="store_true",
+                        help="Turn reasoning off. Needed for thinking models such as qwen3.5, ignored by others.")
+    parser.add_argument("--label", help="Name in the output file names (default: derived from --llm).")
     args = parser.parse_args()
+    think = False if args.no_think else None
+    label = args.label or re.sub(r"[^A-Za-z0-9._-]+", "-", args.llm) + ("-nothink" if args.no_think else "")
+    predictions = HERE / f"predictions_llm_{label}.csv"
+    retrieval_log = HERE / f"retrieval_log_{label}.md"
 
     train, test_areas = load_dataset()
     train_by_id = {row["id"]: row for row in train}
@@ -187,15 +198,15 @@ def main() -> int:
         for area in test_areas:
             hits = retrieve(args.db, query_text(area), args.top_k, args.ollama_url)
             prompt = rag_prompt(area, hits)
-            with_rag, rag_answer = ask_llm(prompt, rag_system, args.llm, args.ollama_url)
-            without_rag, plain_answer = ask_llm(plain_prompt(area), SYSTEM_PROMPT, args.llm, args.ollama_url)
+            with_rag, rag_answer = ask_llm(prompt, rag_system, args.llm, args.ollama_url, think)
+            without_rag, plain_answer = ask_llm(plain_prompt(area), SYSTEM_PROMPT, args.llm, args.ollama_url, think)
             print(f"{area} m²: LLM+RAG {kroner(with_rag)} | LLM uden RAG {kroner(without_rag)}", flush=True)
             results.append((area, hits, prompt, with_rag, rag_answer, without_rag, plain_answer))
     except (OSError, RuntimeError, sqlite3.Error) as error:
         print(f"Fejl: {error}", file=sys.stderr)
         return 1
 
-    with PREDICTIONS.open("w", encoding="utf-8", newline="") as output:
+    with predictions.open("w", encoding="utf-8", newline="") as output:
         writer = csv.writer(output)
         writer.writerow(["area_m2", "llm_rag_rent_dkk", "llm_no_rag_rent_dkk"])
         writer.writerows((area, with_rag, without_rag) for area, _, _, with_rag, _, without_rag, _ in results)
@@ -203,9 +214,11 @@ def main() -> int:
     log = [
         "# Retrieval-log · LLM + RAG",
         "",
-        "Genereres af `python -m experiments.experiment_rag.llm_rag_predict`. Overskriv ikke i hånden.",
+        f"Genereres af `python -m experiments.experiment_rag.llm_rag_predict --llm {args.llm}"
+        + (" --no-think" if args.no_think else "") + f" --label {label}`. Overskriv ikke i hånden.",
         "",
         f"- LLM: `{args.llm}` (temperature 0, seed 42, svar tvunget til JSON med ét heltal)",
+        f"- Thinking: {'fra' if args.no_think else 'modellens standard'}",
         f"- Embeddingmodel: `{args.embed_model}` · top-k: {args.top_k} · cosine similarity",
         f"- RAG-samling: {len(train)} træningsrækker fra `dataset.csv` i `{shown(args.db)}`."
         " Ingen testrækker.",
@@ -246,8 +259,8 @@ def main() -> int:
             f"- Svar med RAG: `{rag_answer.strip()}` → **{kroner(with_rag)}**",
             f"- Svar uden RAG: `{plain_answer.strip()}` → **{kroner(without_rag)}**",
         ]
-    RETRIEVAL_LOG.write_text("\n".join(log) + "\n", encoding="utf-8")
-    print(f"Gemt: {shown(PREDICTIONS)} og {shown(RETRIEVAL_LOG)}")
+    retrieval_log.write_text("\n".join(log) + "\n", encoding="utf-8")
+    print(f"Gemt: {shown(predictions)} og {shown(retrieval_log)}")
     return 0
 
 

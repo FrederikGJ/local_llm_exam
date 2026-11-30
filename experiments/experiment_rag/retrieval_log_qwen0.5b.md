@@ -1,8 +1,9 @@
 # Retrieval-log · LLM + RAG
 
-Genereres af `python -m experiments.experiment_rag.llm_rag_predict`. Overskriv ikke i hånden.
+Genereres af `python -m experiments.experiment_rag.llm_rag_predict --llm qwen:0.5b-chat-v1.5-q2_K --label qwen0.5b`. Overskriv ikke i hånden.
 
-- LLM: `rag-llm` (temperature 0, seed 42, svar tvunget til JSON med ét heltal)
+- LLM: `qwen:0.5b-chat-v1.5-q2_K` (temperature 0, seed 42, svar tvunget til JSON med ét heltal)
+- Thinking: modellens standard
 - Embeddingmodel: `bge-m3` · top-k: 5 · cosine similarity
 - RAG-samling: 294 træningsrækker fra `dataset.csv` i `.cache/rag/rent_examples.sqlite3`. Ingen testrækker.
 
