@@ -70,4 +70,4 @@ Kør cellerne fra toppen med **Shift+Enter**. Notebooken giver samme tal som scr
 
 ## Resultat
 
-Modellen er `husleje ≈ 4.868 + 139,04 × areal`. MAE på de 6 testcases er 976 kr. Tabellen med alle tre metoder står i [`../README.md`](../README.md#resultater).
+Modellen er `husleje ≈ 4.868 + 139,04 × areal`. MAE på de 6 testcases er 976 kr. Tabellen med regressionen og begge LLM'er står i [`../README.md`](../README.md#resultater).

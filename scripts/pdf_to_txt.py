@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Udtræk tekst fra PDF-filerne i viden_pdf/ til .txt-filer i viden_bibliotek/.
+"""Udtræk tekst fra PDF-filerne i viden_pdf/ til .txt-filer i rag_appliaction/viden_bibliotek/.
 
 Hver .txt-fil får en header med titel, udgiver (styrelse/myndighed) og kildelinks
 fra scripts/pdf_sources.json, og teksten deles op med [PAGE N]-markører, så RAG'en
@@ -22,7 +22,7 @@ import pymupdf
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INPUT_DIR = REPO_ROOT / "viden_pdf"
-DEFAULT_OUTPUT_DIR = REPO_ROOT / "viden_bibliotek"
+DEFAULT_OUTPUT_DIR = REPO_ROOT / "rag_appliaction" / "viden_bibliotek"
 # Lives in scripts/ (not viden_pdf/, which is gitignored) so the metadata is versioned.
 SOURCES_FILE = Path(__file__).resolve().parent / "pdf_sources.json"
 OUTPUT_PREFIX = "pdf_"

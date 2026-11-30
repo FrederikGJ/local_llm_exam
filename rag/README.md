@@ -1,6 +1,6 @@
 # Klargør tekst til RAG
 
-Ingestion læser `.txt`-filerne i `viden_bibliotek/`, deler dem op og gemmer tekst, kildeoplysninger og embeddings i en lokal SQLite-database. Start fra projektroden i PowerShell. Scriptet bruger Python 3.10 eller nyere og standardbiblioteket.
+Ingestion læser `.txt`-filerne i `rag_appliaction/viden_bibliotek/`, deler dem op og gemmer tekst, kildeoplysninger og embeddings i en lokal SQLite-database. Start fra projektroden i PowerShell. Scriptet bruger Python 3.10 eller nyere og standardbiblioteket.
 
 ## Tjek dokumenter og chunks
 

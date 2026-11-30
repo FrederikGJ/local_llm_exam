@@ -1,6 +1,6 @@
 # Lokal LLM (Ollama i Docker)
 
-Kører Ollama i Docker. Som standard bruges den mindste Qwen-model, vi kunne finde: `qwen:0.5b-chat-v1.5-q2_K` (~300 MB). Den er bevidst dårlig, men kører på en hvilken som helst laptop uden GPU.
+Kører Ollama i Docker. Som standard bruges `qwen3.5:2b` (~2,7 GB). Den kører på en laptop uden GPU, men et svar fra RAG-appen tager så 10-50 sekunder. Med en NVIDIA-GPU går det hurtigere (se nedenfor). Modellen kan ræsonnere før svaret (thinking). RAG-backenden slår det fra, fordi ræsonnementet ellers kan bruge hele svarets token-loft.
 
 ## Start
 
@@ -29,8 +29,8 @@ Eksempler:
 
 | Maskine | `OLLAMA_MODEL` | Størrelse |
 |---|---|---|
-| Laptop uden GPU (standard) | `qwen:0.5b-chat-v1.5-q2_K` | ~0,3 GB |
-| Laptop, lidt bedre svar | `qwen3.5:2b` | ~3 GB |
+| Laptop uden GPU (standard) | `qwen3.5:2b` | ~2,7 GB |
+| Meget svag maskine, kun til test | `qwen:0.5b-chat-v1.5-q2_K` | ~0,3 GB |
 | GPU med 8-12 GB VRAM | `qwen3.5:9b` | ~7 GB |
 | Stor GPU med 24 GB+ VRAM | `qwen3.8:27b` | ~18 GB |
 

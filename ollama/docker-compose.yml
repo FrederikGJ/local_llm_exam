@@ -18,7 +18,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    restart: unless-stopped
+    restart: "no" # starter ikke af sig selv ved boot, start manuelt med docker compose up -d
 
   # Engangs-container: henter chat- og embeddingmodellen og opretter alias-modellen (LLM_ALIAS) med parametrene fra .env.
   model-init:
@@ -28,7 +28,7 @@ services:
         condition: service_healthy
     environment:
       OLLAMA_HOST: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen:0.5b-chat-v1.5-q2_K}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:2b}
       EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
       LLM_ALIAS: ${LLM_ALIAS:-rag-llm}
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.2}
