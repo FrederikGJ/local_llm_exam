@@ -56,4 +56,6 @@ python -m experiments.experiment_rag.llm_rag_predict        # → experiment_rag
 python experiments/compare.py                               # → results.md
 ```
 
+Resultaterne ovenfor er målt med `qwen:0.5b-chat-v1.5-q2_K`. `rag-llm` peger nu på `qwen3.5:2b`, så tilføj `--llm qwen:0.5b-chat-v1.5-q2_K` til det andet script for at gentage dem. Se [`experiment_rag/README.md`](experiment_rag/README.md#kør).
+
 De to notebooks, [`regression/linear_regression.ipynb`](regression/linear_regression.ipynb) og [`experiment_rag/llm_rag.ipynb`](experiment_rag/llm_rag.ipynb), gennemgår de samme trin med tabeller og figurer.

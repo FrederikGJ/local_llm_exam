@@ -15,7 +15,7 @@ from rag.embeddings import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, embed_texts
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SOURCE = ROOT / "viden_bibliotek"
+DEFAULT_SOURCE = ROOT / "rag_appliaction" / "viden_bibliotek"
 DEFAULT_DATABASE = ROOT / ".cache" / "rag" / "knowledge.sqlite3"
 CHUNK_WORDS = 180
 OVERLAP_WORDS = 30
