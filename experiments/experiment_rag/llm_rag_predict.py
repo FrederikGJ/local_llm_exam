@@ -33,7 +33,6 @@ from rag.ingest import ROOT, Chunk, write_store
 HERE = Path(__file__).resolve().parent
 DATASET = ROOT / "experiments" / "regression" / "dataset.csv"
 DEFAULT_DATABASE = ROOT / ".cache" / "rag" / "rent_examples.sqlite3"
-DEFAULT_LLM = "rag-llm"
 DEFAULT_TOP_K = 5
 BATCH_SIZE = 32
 
@@ -154,7 +153,8 @@ def ask_llm(user_prompt: str, system_prompt: str, model: str, url: str, think: b
     try:
         return int(json.loads(answer)["monthly_rent_dkk"]), answer
     except (ValueError, KeyError, TypeError) as error:
-        raise RuntimeError(f"Could not read a rent from the LLM reply: {answer!r}") from error
+        hint = " A thinking model can use the whole reply on reasoning: try --no-think." if not answer.strip() else ""
+        raise RuntimeError(f"Could not read a rent from the LLM reply: {answer!r}.{hint}") from error
 
 
 def rag_prompt(area: str, hits: list[tuple[float, str, str]]) -> str:
@@ -176,7 +176,7 @@ def plain_prompt(area: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ollama-url", default=DEFAULT_OLLAMA_URL)
-    parser.add_argument("--llm", default=DEFAULT_LLM, help="Chat model (default: rag-llm).")
+    parser.add_argument("--llm", required=True, help="Chat model, e.g. qwen3.5:2b or qwen:0.5b-chat-v1.5-q2_K.")
     parser.add_argument("--embed-model", default=DEFAULT_EMBED_MODEL)
     parser.add_argument("--db", type=Path, default=DEFAULT_DATABASE)
     parser.add_argument("-k", "--top-k", type=int, default=DEFAULT_TOP_K)
