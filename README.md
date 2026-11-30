@@ -2,6 +2,10 @@
 
 Dette repository er et eksamensprojekt i faget **Lokale LLMs** på uddannelsen **Softwareudvikling**.
 
+## Kom i gang
+
+Se [`rag_appliaction/README.md`](rag_appliaction/README.md#kom-i-gang) for opsætning og start af appen.
+
 ## Medvirkende
 
 - Lukas

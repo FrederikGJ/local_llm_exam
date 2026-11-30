@@ -1,6 +1,6 @@
 # RAG-applikation: Ny i Danmark
 
-Backend til appen. Den besvarer spørgsmål om at flytte til og bo i Danmark ud fra vidensbiblioteket i [`viden_bibliotek/`](viden_bibliotek/) og sender svaret med kildelinks til frontenden som JSON. Svarene genereres af den lokale LLM i Ollama. Spørgsmål uden for emnet og spørgsmål, som kilderne ikke dækker, får et fast svar uden kilder.
+Appen besvarer spørgsmål om at flytte til og bo i Danmark ud fra vidensbiblioteket i [`viden_bibliotek/`](viden_bibliotek/) og viser kildelinks til svaret. Svarene genereres af den lokale LLM i Ollama. Backenden (FastAPI) sender svaret som JSON, og Streamlit-appen viser det. Spørgsmål uden for emnet og spørgsmål, som kilderne ikke dækker, får et fast svar uden kilder.
 
 ```text
 spørgsmål ─▶ bge-m3-embedding ─▶ cosine mod alle chunks i indekset
@@ -9,28 +9,54 @@ spørgsmål ─▶ bge-m3-embedding ─▶ cosine mod alle chunks i indekset
                                                       └▶ svar med [1]-henvisninger + kilder
 ```
 
-## Kør
+## Kom i gang
 
-Fra projektroden med `.venv` aktiveret (se [`experiments/regression/README.md`](../experiments/regression/README.md#kør)):
+Kræver Docker og Python 3.10 eller nyere. Kør alle kommandoer fra projektroden.
 
-```bash
-cd ollama && docker compose up -d && cd ..         # rag-llm og bge-m3, se ollama/README.md
-pip install -r rag_appliaction/requirements.txt
-python -m rag.ingest                               # bygger .cache/rag/knowledge.sqlite3, se rag/README.md
-uvicorn rag_appliaction.api:app --port 8000        # tilføj --reload under udvikling
-```
+1. Start Ollama. Første gang hentes `qwen3.5:2b` og `bge-m3` (ca. 4 GB).
 
-Indekset skal kun bygges igen, når filerne i `viden_bibliotek/` ændres. Serveren opdager selv en ny databasefil ved næste spørgsmål.
+   ```bash
+   cd ollama
+   docker compose up -d
+   docker compose logs -f model-init   # vent på "Klar: rag-llm -> ...", stop med Ctrl+C
+   cd ..
+   ```
 
-Åbn http://localhost:8000/docs for den interaktive API-dokumentation, hvor endpoints kan afprøves direkte. Hurtig test:
+2. Opret Python-miljøet og installér pakkerne.
+
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate           # Windows PowerShell: .venv\Scripts\Activate.ps1
+   pip install -r rag_appliaction/requirements.txt
+   ```
+
+3. Byg søgeindekset. Det skal kun gøres igen, når `viden_bibliotek/` ændres.
+
+   ```bash
+   python -m rag.ingest
+   ```
+
+4. Start backenden i terminal 1.
+
+   ```bash
+   uvicorn rag_appliaction.api:app --port 8000
+   ```
+
+5. Start appen i terminal 2. Aktivér `.venv` her også. Åbn derefter http://localhost:8501.
+
+   ```bash
+   streamlit run rag_appliaction/streamlit_app.py
+   ```
+
+Næste gang: `docker compose up -d` i `ollama/`, aktivér `.venv` og kør trin 4 og 5. Stop med Ctrl+C i begge terminaler og `docker compose stop` i `ollama/`.
+
+## API
+
+Streamlit-appen bruger kun dette API, og en anden frontend kan bruge det på samme måde. Alt er JSON. CORS er åbent som standard, så en frontend kan køre på en anden port (se `RAG_CORS_ORIGINS`). Interaktiv dokumentation, hvor endpoints kan afprøves: http://localhost:8000/docs.
 
 ```bash
 curl -X POST http://localhost:8000/api/answer -H "Content-Type: application/json" -d '{"question": "How do I get a CPR number?"}'
 ```
-
-## API til frontenden
-
-Alt er JSON. CORS er åbent som standard, så frontenden kan køre på en anden port (se `RAG_CORS_ORIGINS`).
 
 ### `POST /api/answer`
 
@@ -141,6 +167,7 @@ Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP
 
 | Fil | Indhold |
 | --- | --- |
+| [`streamlit_app.py`](streamlit_app.py) | Streamlit-appen. Kalder kun API'et og viser svar, kilder og retrieval-scorer. |
 | [`api.py`](api.py) | FastAPI-appen med `/api/answer` og `/api/health`. |
 | [`schemas.py`](schemas.py) | JSON-kontrakten med frontenden (request og response). |
 | [`pipeline.py`](pipeline.py) | Flowet: retrieval, vurdering af relevans, kilder, LLM-kald og `NO_ANSWER`. |

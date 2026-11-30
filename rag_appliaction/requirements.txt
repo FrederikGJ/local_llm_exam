@@ -1,3 +1,5 @@
-# Backend-API'et (rag_appliaction/). RAG-logikken og rag/ bruger kun standardbiblioteket.
+# Hele appen: backend-API'et og Streamlit-frontenden. RAG-logikken og rag/ bruger kun standardbiblioteket.
 fastapi>=0.165
 uvicorn>=0.55
+streamlit>=1.67
+requests>=2.34
