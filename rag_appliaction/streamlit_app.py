@@ -28,6 +28,7 @@ st.session_state.setdefault("history", [])
 
 with st.sidebar:
     api_url = st.text_input("Backend URL", os.environ.get("RAG_API_URL", "http://localhost:8000")).rstrip("/")
+    use_rag = st.toggle("Use RAG", value=True, help="Off: the same model answers from its own knowledge, without sources.")
     show_details = st.toggle("Show retrieval scores and passages", value=True)
     try:
         health = requests.get(f"{api_url}/api/health", timeout=10).json()
@@ -47,11 +48,14 @@ with st.sidebar:
 
 
 def show_response(response: dict) -> None:
-    label, color = STATUS_LABEL.get(response["status"], (response["status"], "gray"))
+    retrieval = response["retrieval"]
+    if retrieval is None:
+        label, color = "Without RAG: the model's own knowledge", "blue"
+    else:
+        label, color = STATUS_LABEL.get(response["status"], (response["status"], "gray"))
     st.badge(label, color=color)
     st.markdown(response["answer"])
-    if show_details:
-        retrieval = response["retrieval"]
+    if show_details and retrieval is not None:
         margin = retrieval["top_score"] - retrieval["median_score"]
         st.caption(f"Top score {retrieval['top_score']:.3f} · median {retrieval['median_score']:.3f} · margin {margin:.3f}")
     for source in response["sources"]:
@@ -80,7 +84,7 @@ if question:
     with st.chat_message("assistant"), st.spinner("Searching the sources and asking the local LLM..."):
         turn = {"question": question}
         try:
-            reply = requests.post(f"{api_url}/api/answer", json={"question": question}, timeout=300)
+            reply = requests.post(f"{api_url}/api/answer", json={"question": question, "use_rag": use_rag}, timeout=300)
             if reply.ok:
                 turn["response"] = reply.json()
                 show_response(turn["response"])

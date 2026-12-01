@@ -35,7 +35,8 @@ services:
       LLM_NUM_CTX: ${LLM_NUM_CTX:-4096}
     volumes:
       - ./init-model.sh:/init-model.sh:ro
-    entrypoint: ["/bin/sh", "/init-model.sh"]
+    # Fjerner Windows-linjeskift (CRLF) før scriptet køres, så det virker uanset hvordan filen er checket ud.
+    entrypoint: ["/bin/sh", "-c", "tr -d '\\r' < /init-model.sh > /tmp/init-model.sh && sh /tmp/init-model.sh"]
     restart: "no"
 
 volumes:
