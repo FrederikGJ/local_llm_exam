@@ -5,6 +5,8 @@
    None relevant: the question is out of scope if even the best score is low, otherwise no match.
 3. The relevant chunks become numbered sources, one per document page or section.
 4. The local LLM answers from the sources only, or replies NO_ANSWER (another no match).
+
+With use_rag=False, steps 1-3 are skipped: the same LLM answers the bare question with SYSTEM_PROMPT_WITHOUT_RAG.
 """
 
 import re
@@ -14,7 +16,9 @@ from rag.ingest import OVERLAP_WORDS
 
 from . import llm
 from .config import Settings
-from .prompts import NO_ANSWER, NO_MATCH_REPLY, OUT_OF_SCOPE_REPLY, SYSTEM_PROMPT, build_user_prompt
+from .prompts import (
+    NO_ANSWER, NO_MATCH_REPLY, OUT_OF_SCOPE_REPLY, SYSTEM_PROMPT, SYSTEM_PROMPT_WITHOUT_RAG, build_user_prompt,
+)
 from .retrieval import Hit, IndexedChunk, KnowledgeIndex, SearchResult
 from .schemas import AnswerResponse, Retrieval, Source
 
@@ -81,8 +85,10 @@ class AnswerService:
         self.settings = settings
         self.index = KnowledgeIndex(settings.database, settings.ollama_url)
 
-    def answer(self, question: str) -> AnswerResponse:
+    def answer(self, question: str, use_rag: bool = True) -> AnswerResponse:
         settings = self.settings
+        if not use_rag:
+            return self.answer_without_rag(question)
         result = self.index.search(question, settings.top_k)
         retrieval = Retrieval(top_score=round(result.top_score, 4), median_score=round(result.median_score, 4))
 
@@ -107,3 +113,14 @@ class AnswerService:
             sources=sources,
             retrieval=retrieval,
         )
+
+    def answer_without_rag(self, question: str) -> AnswerResponse:
+        """Same model, settings and 4T's, but no retrieval, no sources and no grounding rules."""
+        settings = self.settings
+        reply = llm.chat(
+            SYSTEM_PROMPT_WITHOUT_RAG, question,
+            model=settings.llm_model, base_url=settings.ollama_url, max_tokens=settings.max_answer_tokens,
+        )
+        if not reply:
+            return AnswerResponse(status="no_match", answer=NO_MATCH_REPLY, sources=[], retrieval=None)
+        return AnswerResponse(status="answered", answer=reply, sources=[], retrieval=None)

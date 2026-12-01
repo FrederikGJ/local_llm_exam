@@ -34,7 +34,7 @@ UNAVAILABLE = {503: {"description": "The knowledge index is missing or Ollama ca
 def answer(request: AnswerRequest) -> AnswerResponse:
     """Answer a question from the knowledge library. Check `status` before showing `sources`."""
     try:
-        return service.answer(request.question)
+        return service.answer(request.question, request.use_rag)
     except (IndexNotReady, RuntimeError) as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 

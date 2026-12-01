@@ -9,6 +9,7 @@ Status = Literal["answered", "no_match", "out_of_scope"]
 
 class AnswerRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    use_rag: bool = Field(True, description="False skips retrieval: the LLM answers from its own knowledge only.")
 
     model_config = {"json_schema_extra": {"examples": [{"question": "How do I get a CPR number?"}]}}
 
@@ -36,7 +37,7 @@ class AnswerResponse(BaseModel):
     )
     answer: str = Field(description="The answer with citations like [1], or a fixed reply when not answered.")
     sources: list[Source] = Field(description="The sources the answer is based on. Empty unless status is answered.")
-    retrieval: Retrieval
+    retrieval: Retrieval | None = Field(description="Retrieval scores. Null when use_rag is false.")
 
 
 class IndexInfo(BaseModel):
