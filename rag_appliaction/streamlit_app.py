@@ -15,12 +15,15 @@ STATUS_LABEL = {
     "no_match": ("No match in the sources", "orange"),
     "out_of_scope": ("Out of scope", "red"),
 }
+# Four questions that four different guides answer, then one the guides do not cover (no match)
+# and one that is not about Denmark (out of scope). Both of the last two are stopped at retrieval.
 EXAMPLES = [
-    "How do I get a CPR number?",
-    "Can I get a CPR number if I live in an Airbnb?",
-    "Hvordan får jeg et sundhedskort?",
+    "How do I register for a CPR number when I move to Denmark?",
+    "Is there a minimum wage in Denmark?",
+    "How long can I get sickness benefit?",
+    "Where should I throw away old batteries?",
     "How do I get a fishing licence in Denmark?",
-    "What is the capital of France?",
+    "How do I reverse a linked list in Python?",
 ]
 
 st.set_page_config(page_title="New in Denmark", page_icon="🇩🇰")

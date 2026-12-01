@@ -11,7 +11,9 @@ class AnswerRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
     use_rag: bool = Field(True, description="False skips retrieval: the LLM answers from its own knowledge only.")
 
-    model_config = {"json_schema_extra": {"examples": [{"question": "How do I get a CPR number?"}]}}
+    model_config = {
+        "json_schema_extra": {"examples": [{"question": "How do I register for a CPR number when I move to Denmark?"}]}
+    }
 
 
 class Source(BaseModel):

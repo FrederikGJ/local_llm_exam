@@ -42,7 +42,8 @@ SYSTEM_PROMPT_WITHOUT_RAG = TRAITS + TASK + TONE + TARGET
 
 OUT_OF_SCOPE_REPLY = (
     "I can only help with questions about moving to and living in Denmark, for example residence "
-    "permits, the CPR number, MitID, tax, healthcare, housing and work. Please ask about one of those topics."
+    "permits, the CPR number, MitID, tax, healthcare, social security benefits, housing and work. "
+    "Please ask about one of those topics."
 )
 
 NO_MATCH_REPLY = (
