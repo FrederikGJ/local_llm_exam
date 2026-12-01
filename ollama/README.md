@@ -7,9 +7,11 @@ Kører Ollama i Docker. Som standard bruges `qwen3.5:2b` (~2,7 GB). Den kører p
 ```bash
 cd ollama
 cp .env.example .env        # valgfrit - uden .env bruges standardværdierne
-docker compose up -d
-docker compose logs -f model-init   # vent på "Klar: rag-llm -> ..."
+docker compose up -d                # starter Ollama i baggrunden og henter modellerne
+docker compose logs -f model-init   # viser hentningen live, vent på "Klar: rag-llm -> ..."
 ```
+
+`logs -f` er kun til at følge med, så du kan se, hvornår modellerne er klar. Ctrl+C stopper visningen, ikke containerne.
 
 Ollama kører på `http://localhost:11434`. RAG-appen skal altid kalde modellen **`rag-llm`**. Det er et alias, der peger på `OLLAMA_MODEL` med `temperature` og `num_ctx` fra `.env`.
 

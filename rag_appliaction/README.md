@@ -17,10 +17,12 @@ Kræver Docker og Python 3.10 eller nyere. Kør alle kommandoer fra projektroden
 
    ```bash
    cd ollama
-   docker compose up -d
-   docker compose logs -f model-init   # vent på "Klar: rag-llm -> ...", stop med Ctrl+C
+   docker compose up -d                # starter Ollama i baggrunden og henter modellerne
+   docker compose logs -f model-init   # viser hentningen live, vent på "Klar: rag-llm -> ..."
    cd ..
    ```
+
+   `logs -f` er kun til at følge med, så du kan se, hvornår modellerne er klar. Ctrl+C stopper visningen, ikke containerne.
 
 2. Opret Python-miljøet og installér pakkerne.
 
