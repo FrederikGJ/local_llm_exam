@@ -30,7 +30,7 @@ def load_settings() -> Settings:
         llm_model=env("RAG_LLM_MODEL", "rag-llm"),
         database=Path(env("RAG_DB", str(DEFAULT_DATABASE))),
         top_k=int(env("RAG_TOP_K", "4")),
-        min_margin=float(env("RAG_MIN_MARGIN", "0.15")),
+        min_margin=float(env("RAG_MIN_MARGIN", "0.17")),
         scope_min_score=float(env("RAG_SCOPE_MIN_SCORE", "0.55")),
         max_answer_tokens=int(env("RAG_MAX_ANSWER_TOKENS", "400")),
         cors_origins=[origin.strip() for origin in env("RAG_CORS_ORIGINS", "*").split(",") if origin.strip()],

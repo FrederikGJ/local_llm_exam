@@ -1,6 +1,6 @@
 # RAG-applikation: Ny i Danmark
 
-Appen besvarer spørgsmål om at flytte til og bo i Danmark ud fra vidensbiblioteket i [`viden_bibliotek/`](viden_bibliotek/) og viser kildelinks til svaret. Svarene genereres af den lokale LLM i Ollama. Backenden (FastAPI) sender svaret som JSON, og Streamlit-appen viser det. Spørgsmål uden for emnet og spørgsmål, som kilderne ikke dækker, får et fast svar uden kilder.
+Appen besvarer spørgsmål om at flytte til og bo i Danmark ud fra vidensbiblioteket i [`viden_bibliotek/`](viden_bibliotek/) og viser kildelinks til svaret. Biblioteket er tekstudtræk af 12 engelsksprogede PDF-vejledninger fra danske myndigheder, kommuner, en uddannelsesinstitution og EU-Kommissionen. Titel, udgiver og link for hver står i [`scripts/pdf_sources.json`](../scripts/pdf_sources.json). Svarene genereres af den lokale LLM i Ollama. Backenden (FastAPI) sender svaret som JSON, og Streamlit-appen viser det. Spørgsmål uden for emnet og spørgsmål, som kilderne ikke dækker, får et fast svar uden kilder.
 
 ```text
 spørgsmål ─▶ bge-m3-embedding ─▶ cosine mod alle chunks i indekset
@@ -86,7 +86,7 @@ Response (forkortet, `answer` viser formatet og ikke et rigtigt modelsvar):
       "text": "... According to Danish holiday rules, you have, as a worker, an entitlement ..."
     }
   ],
-  "retrieval": { "top_score": 0.7985, "median_score": 0.5589 }
+  "retrieval": { "top_score": 0.7985, "median_score": 0.5675 }
 }
 ```
 
@@ -101,13 +101,13 @@ Felter i `sources`:
 | Felt | Indhold |
 | --- | --- |
 | `id` | Kildens nummer i svarets henvisninger. Henvisninger til numre, der ikke findes, fjernes fra svaret. |
-| `title`, `location` | Dokumentets titel og en læsbar placering, fx `Page 4` eller `Section 4: CPR NUMBER ...`. |
-| `page`, `section` | Sidetal i PDF'en eller afsnit i den generelle vidensbase. Det andet felt er `null`. |
-| `url` | Link til kilden, til siden når PDF'en har et direkte link. `null` for den generelle vidensbase, som ikke har links. |
+| `title`, `location` | Dokumentets titel og en læsbar placering, fx `Page 4`. |
+| `page`, `section` | `page` er sidetallet i PDF'en. `section` er `null` for alle nuværende kilder og bruges kun, hvis en tekstfil er delt i afsnit med `[SECTION …]` i stedet for sider. |
+| `url` | Link til kilden. Til selve siden, når PDF'en har et direkte link, ellers til udgiverens webside. |
 | `score` | Cosine similarity mellem spørgsmålet og den bedste tekstbid fra kilden. |
 | `text` | Teksten, LLM'en fik fra kilden. Kan vises som uddrag. |
 
-En kilde er én side eller ét afsnit. Flere chunks fra samme side samles i én kilde. `retrieval` viser, hvordan spørgsmålet blev vurderet (se nedenfor), og kan ignoreres af frontenden.
+En kilde er én side i en PDF. Flere chunks fra samme side samles i én kilde. `retrieval` viser, hvordan spørgsmålet blev vurderet (se nedenfor), og kan ignoreres af frontenden.
 
 Fejl: `422`, hvis `question` mangler, er tom eller er over 1000 tegn. `503` med `detail`, hvis indekset mangler, eller Ollama ikke svarer.
 
@@ -117,32 +117,34 @@ Svarer `200` med `"ok": true`, når indekset er indlæst, og Ollama har både LL
 
 ## Out-of-scope og no-match
 
-Spørgsmålet embeddes og sammenlignes med alle 587 chunks. Cosine-scoren alene skelner dårligt. Korte spørgsmål som »What is SU?« har lav score mod alt (bedste 0,45), mens »How do I get a fishing licence in Denmark?« har høj score mod meget (0,63), selvom intet handler om fiskeri. Derfor bruges medianscoren over alle chunks som spørgsmålets baseline:
+Spørgsmålet embeddes og sammenlignes med alle 635 chunks. Cosine-scoren alene skelner dårligt. »What is the speed limit on motorways?« har lav score mod alt (bedste 0,51), selvom biblioteket dækker emnet, mens »How do I get a fishing licence in Denmark?« har høj score mod meget (0,63), selvom intet handler om fiskeri. Derfor bruges medianscoren over alle chunks som spørgsmålets baseline:
 
-1. **Relevant:** en chunk er relevant, når dens score ligger mindst `RAG_MIN_MARGIN` (0,15) over medianen. Op til `RAG_TOP_K` (4) relevante chunks går til LLM'en.
+1. **Relevant:** en chunk er relevant, når dens score ligger mindst `RAG_MIN_MARGIN` (0,17) over medianen. Op til `RAG_TOP_K` (4) relevante chunks går til LLM'en.
 2. **Ingen relevante chunks:** er den bedste score under `RAG_SCOPE_MIN_SCORE` (0,55), ligger spørgsmålet langt fra alt i biblioteket og er `out_of_scope`. Ellers er det `no_match`. LLM'en kaldes ikke.
 3. **LLM'en:** finder den ikke svaret i kilderne, skal den svare `NO_ANSWER`. Det giver også `no_match`.
 
-Tærsklerne er valgt ud fra 67 håndmærkede spørgsmål i [`evaluate_scope.py`](evaluate_scope.py), som kun tester retrieval:
+Tærsklerne er valgt og målt på 78 håndmærkede spørgsmål i [`evaluate_scope.py`](evaluate_scope.py), som kun tester retrieval. Mærkerne er sat ved at læse PDF'erne, før scorerne blev set. Spørgsmålene er derefter delt tilfældigt i to halvdele på 39. Tærsklerne er valgt på den ene (`tuning`), og tallene herunder er målt på den anden (`held_out`), som ikke indgik i valget:
 
 | Forventet ↓ / vurdering → | relevant | no_match | out_of_scope |
 | --- | ---: | ---: | ---: |
-| relevant (39) | **38** | 1 | 0 |
-| no_match (12) | 5 | **6** | 1 |
-| out_of_scope (16) | 2 | 0 | **14** |
+| relevant (20) | **19** | 1 | 0 |
+| no_match (10) | 1 | **6** | 3 |
+| out_of_scope (9) | 4 | 0 | **5** |
 
-38 af 39 besvarbare spørgsmål når frem til LLM'en. 21 af 28 spørgsmål, der ikke skal besvares, stoppes allerede ved retrieval. Resten, fx »What is the income tax rate in Germany?«, får relevante chunks om dansk skat og afhænger af, at LLM'en svarer `NO_ANSWER`. En margin på 0,17 stopper flere af dem, men afviser også »How do I find an apartment in Copenhagen?«. Vi har valgt at afvise for lidt frem for for meget. Spørgsmålene er de samme, som tærsklerne er valgt på, så tallene er optimistiske. Kør scriptet igen, når biblioteket eller embeddingmodellen ændres:
+19 af 20 besvarbare spørgsmål når frem til LLM'en. 14 af 19 spørgsmål, der ikke skal besvares, stoppes allerede ved retrieval. De sidste 5, fx »What is a good recipe for chocolate cake?«, får relevante chunks, her fra kostrådene, og afhænger af, at LLM'en svarer `NO_ANSWER`. På `tuning` var tallene 19 af 20 og 11 af 19.
+
+Marginen er valgt efter en regel, der lå fast, før scorerne blev set: mindst 19 af de 20 besvarbare `tuning`-spørgsmål skal nå LLM'en, og blandt de værdier vælges den, der giver flest rigtige vurderinger. Det gav 0,17. Vi vil hellere afvise for lidt end for meget. En margin på 0,19 stopper tre flere på `tuning`, men afviser også to besvarbare spørgsmål mere. Tre spørgsmål om livet i Danmark, som PDF'erne ikke nævner eller kun nævner i forbifarten, fx »What is a logiværtserklæring?«, scorer så lavt mod alt, at de får det faste svar for `out_of_scope` i stedet for `no_match`. Kør scriptet igen, når biblioteket eller embeddingmodellen ændres:
 
 ```bash
 python -m rag_appliaction.evaluate_scope
 ```
 
-Trin 3 er testet i én kørsel med `qwen3.5:2b` på de 7 spørgsmål, der slap igennem retrieval, og 4 kontrolspørgsmål, som kilderne kan besvare:
+Trin 3 er testet i én kørsel med `qwen3.5:2b` på de 13 spørgsmål fra begge halvdele, der slap igennem retrieval, og 7 kontrolspørgsmål, som kilderne kan besvare (4 på engelsk og 3 på dansk):
 
-- **3 af 7 blev `no_match`.** Modellen svarede `NO_ANSWER` på skat i Tyskland, flytning til Canada og billigste mobilabonnement. Den skriver det ofte inde i en sætning, så backenden leder efter ordet hvor som helst i svaret.
-- **2 af 7 blev bløde afvisninger.** Ved åbningstider og registrering af en båd skrev modellen med egne ord, at kilderne ikke dækker spørgsmålet, men uden `NO_ANSWER`. De fik derfor status `answered`.
-- **2 af 7 fik et svar, de ikke skulle have.** Ved togkortet henviste modellen til Rejseplanen. Ved »What is the best gym in Aarhus?« opfandt den navne på fitnesscentre og henviste til en kilde, der ikke nævner dem.
-- **Alle 4 kontrolspørgsmål blev besvaret** med henvisninger.
+- **7 af 13 blev `no_match`.** Modellen svarede `NO_ANSWER` på hovedstaden i Frankrig (på engelsk og dansk), skat i Tyskland, Brasiliens befolkningstal, kageopskriften, billigste mobilabonnement og bedste fitnesscenter i Aarhus. Den skriver det nogle gange inde i en sætning, så backenden leder efter ordet hvor som helst i svaret.
+- **1 af 13 blev en blød afvisning.** Ved togkortet skrev modellen med egne ord, at kilderne ikke har prisen, men uden `NO_ANSWER`. Svaret fik derfor status `answered`.
+- **5 af 13 fik et svar, de ikke skulle have.** Ved åbningstiderne for Borgerservice i Sønderborg brugte modellen tandlægevagtens åbningstid i Aarhus (lørdag 10-13) fra en adresseside og henviste til `www.sodborg.dk`, som ikke står i kilderne. Ved »Can I get a CPR number if I live in an Airbnb?« svarede den ja, selvom de kilder, den fik, ikke nævner Airbnb. Ved registrering af en båd opfandt den en fremgangsmåde og en myndighed (»Marinestyrelsen«) ud fra en side om indregistrering af biler. Ved dansk statsborgerskab blandede den registrering som borger sammen med statsborgerskab. Ved »Who is the best football player in the world?« svarede den ud fra en side om danske sportsfolk i »Live and Work in Denmark«.
+- **Alle 7 kontrolspørgsmål blev besvaret** med henvisninger, men kun to holdt: svaret om sygedagpenge havde reglen rigtigt (op til 22 uger inden for 9 måneder), og svaret om batterier var rigtigt i hovedsagen. Ved »How do I get a CPR number?« hentede retrieval fire næsten ens adressesider fra »Welcome to Denmark« i stedet for siden om registrering, og modellen skrev, at man skal ringe 112 til »International Citizen Service Accident & Emergency line«, fordi adresselisten nævner ambulance lige efter CPR-ansøgning. Ved feriespørgsmålet gjorde den de tre ugers hovedferie til tre ekstra uger. Af de tre danske spørgsmål blev to besvaret på dansk, men med fejl og opfundne ord som »madavfall« og »afseptalt«, og »Hvordan får jeg et sundhedskort?« blev besvaret på engelsk med fremgangsmåden for grænsependlere.
 
 ## Prompt og 4T
 
@@ -167,7 +169,7 @@ Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP
 | `RAG_LLM_MODEL` | `rag-llm` | Chatmodellen. Aliasset fra `ollama/` med temperature og num_ctx. |
 | `RAG_DB` | `.cache/rag/knowledge.sqlite3` | Indekset fra `rag.ingest`. Embeddingmodellen læses herfra. |
 | `RAG_TOP_K` | `4` | Højst så mange chunks går til LLM'en. |
-| `RAG_MIN_MARGIN` | `0.15` | Hvor meget over medianen en chunk skal score for at være relevant. |
+| `RAG_MIN_MARGIN` | `0.17` | Hvor meget over medianen en chunk skal score for at være relevant. |
 | `RAG_SCOPE_MIN_SCORE` | `0.55` | Under denne bedste score er et spørgsmål uden relevante chunks `out_of_scope`. |
 | `RAG_MAX_ANSWER_TOKENS` | `400` | Loft over svarets længde, så en model, der gentager sig selv, stopper. |
 | `RAG_CORS_ORIGINS` | `*` | Kommasepareret liste over tilladte frontend-adresser, fx `http://localhost:5173`. |
@@ -189,6 +191,6 @@ Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP
 ## Begrænsninger
 
 - **Svarene er langsomme uden GPU.** Med standardmodellen `qwen3.5:2b` tog et svar 10-50 sekunder på en laptop uden GPU. Afvisninger, der stoppes ved retrieval, tager under et sekund. Modellen tænker som standard før svaret. `llm.py` slår det fra (`think: false`), fordi den ellers brugte hele token-loftet på at tænke og gav et tomt svar.
-- **Modellen bestemmer kvaliteten.** Med `qwen3.5:2b` svarede appen med `[n]`-henvisninger og på spørgsmålets sprog, og svarene var stort set rigtige i vores stikprøver. Den først brugte `qwen:0.5b-chat-v1.5-q2_K` fik de samme kilder, men svarede ofte forkert. På »Can I get a CPR number if I live in an Airbnb?« svarede den ja, selvom kilden siger nej. Den gentog sig selv og overholdt hverken `[n]` eller `NO_ANSWER`. Også `qwen3.5:2b` fanger kun en del af de spørgsmål, kilderne ikke dækker, og kan opfinde detaljer (se testen under Out-of-scope og no-match).
-- **Den generelle vidensbase har ingen links.** Dens 235 af 587 chunks får `url: null`. Får hvert afsnit en kildelinje, kan `rag.ingest` gemme den som `source_url`.
-- **Tærsklerne er kalibreret på få spørgsmål** og skal tjekkes igen med `evaluate_scope.py`, hvis biblioteket eller embeddingmodellen ændres.
+- **Modellen bestemmer kvaliteten.** Retrieval afgør, hvad `qwen3.5:2b` får at se, men ikke hvordan den læser det. Den svarer med `[n]`-henvisninger, men fanger kun en del af de spørgsmål, kilderne ikke dækker, og kan opfinde detaljer eller læse en kilde forkert (se testen under Out-of-scope og no-match). Danske spørgsmål finder de rigtige engelske kilder, men modellen svarer i dårligt dansk med opfundne ord eller på engelsk.
+- **Én kilde fylder meget, og ikke alle links går til siden.** »Welcome to Denmark« udgør 256 af de 635 chunks. Den og Sønderborg-guiden har ikke et direkte PDF-link, så 268 chunks linker til udgiverens webside og ikke til den side, teksten står på.
+- **Afvisningen ved retrieval er grov og skal tjekkes, når biblioteket ændres.** Da biblioteket voksede fra 352 til 635 chunks, fik spørgsmål uden for emnet højere margin, fx »Who won the 2018 FIFA World Cup?« fra 0,14 til 0,17, fordi bredere kilder giver flere tilfældige match. Marginen blev derfor hævet fra 0,15 til 0,17. Tærsklerne bygger på 39 spørgsmål og skal vælges igen med `evaluate_scope.py`, hvis biblioteket eller embeddingmodellen ændres.

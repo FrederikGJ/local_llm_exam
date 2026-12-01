@@ -8,7 +8,7 @@ Ingestion læser `.txt`-filerne i `rag_appliaction/viden_bibliotek/`, deler dem 
 python -m rag.ingest --dry-run
 ```
 
-PDF-udtrækkene deles først ved `[PAGE N]`. Den generelle guide deles ved `[SECTION …]`. Derefter deles hvert afsnit eller hver side i højst 180 ord med 30 ords overlap. Det hjælper med at bevare konteksten omkring et skel mellem to chunks. Et chunk har aldrig tekst fra to PDF-sider.
+PDF-udtrækkene deles først ved `[PAGE N]`. Derefter deles hver side i højst 180 ord med 30 ords overlap. Det hjælper med at bevare konteksten omkring et skel mellem to chunks. Et chunk har aldrig tekst fra to PDF-sider. En tekstfil uden sidemarkører kan i stedet deles ved `[SECTION …]`, men ingen af de nuværende kilder bruger det.
 
 ## Byg indekset
 
@@ -31,4 +31,4 @@ Databasen ligger i `.cache/rag/knowledge.sqlite3`. Den genereres lokalt og er d�
 
 Brug `rag.embeddings.embed_texts` med modellen fra `rag_index` til at embedde søgespørgsmålet, og læs de gemte vektorer med `json.loads`. Det giver søgningen det nødvendige input til cosine similarity og top-k.
 
-`source_url` peger på PDF-siden, når konverteringen har et direkte PDF-link. Ellers bruges den registrerede kildewebside, hvis den findes. `source_file`, `page` og `section` følger altid den tilgængelige lokation i tekstkilden.
+`source_url` peger på PDF-siden, når konverteringen har et direkte PDF-link. Ellers bruges den registrerede kildewebside, hvis den findes. `source_file` og `page` følger lokationen i tekstkilden. `section` er tom for PDF-udtrækkene og udfyldes kun for filer, der er delt ved `[SECTION …]`.

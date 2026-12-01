@@ -17,9 +17,12 @@ class AnswerRequest(BaseModel):
 class Source(BaseModel):
     id: int = Field(description="Number used in the answer's citations, e.g. [1].")
     title: str = Field(description="Title of the source document.")
-    location: str = Field(description="Readable location in the document, e.g. 'Page 4' or 'Section 4: ...'.")
+    location: str = Field(description="Readable location in the document, e.g. 'Page 4'.")
     page: int | None = Field(description="Page in the original PDF, when the source is a PDF.")
-    section: str | None = Field(description="Section heading, when the source is the general knowledge base.")
+    section: str | None = Field(
+        description="Section heading, when a source text is split by [SECTION ...] markers instead of pages. "
+        "Null for the PDF guides in the library."
+    )
     url: str | None = Field(description="Link to the source, to the page when possible. Null when the source has no link.")
     score: float = Field(description="Cosine similarity between the question and the best matching passage (0-1).")
     text: str = Field(description="The passage(s) the model was given from this source.")

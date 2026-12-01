@@ -22,7 +22,7 @@ OVERLAP_WORDS = 30
 BATCH_SIZE = 16
 PAGE_MARKER = re.compile(r"^\[PAGE (\d+)\][ \t]*$", re.MULTILINE)
 SECTION_MARKER = re.compile(r"^\[(SECTION [^\]\n]+)\][ \t]*$", re.MULTILINE)
-DOCUMENT_END = re.compile(r"\n={8,}\nEND OF (?:DOCUMENT|KNOWLEDGE BASE)\n=+\s*$")
+DOCUMENT_END = re.compile(r"\n={8,}\nEND OF DOCUMENT\n=+\s*$")
 DIVIDER = re.compile(r"^(?:={8,}|-{8,})[ \t]*$", re.MULTILINE)
 
 
@@ -64,8 +64,7 @@ def read_chunks(path: Path, source_dir: Path) -> Iterator[Chunk]:
     sections = [] if pages else list(SECTION_MARKER.finditer(text))
     markers = pages or sections
     header = text[:markers[0].start()] if markers else ""
-    title = header_value(header, "SOURCE DOCUMENT") or header_value(header, "KNOWLEDGE BASE")
-    title = title or path.stem.replace("_", " ")
+    title = header_value(header, "SOURCE DOCUMENT") or path.stem.replace("_", " ")
     pdf_url = header_value(header, "Source URL")
     source_page = header_value(header, "Source page")
 
