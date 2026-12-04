@@ -22,16 +22,28 @@ Vi estimerer den annoncerede månedlige husleje i kroner ud fra lejlighedens are
 
 ### Sådan er de genererede rækker lavet
 
-> **TODO (Mahdi):** Læg generatorscriptet i denne mappe, eller beskriv metoden her, så rækkerne kan genskabes.
+Generatorscriptet [`generate_dataset.py`](generate_dataset.py) er rekonstrueret ud fra de eksisterende data og Git-versionerne af datasættet med 100 og 300 rækker. Den oprindelige generatorkode er ikke tilgængelig, men rekonstruktionen genskaber alle 300 rækker byte for byte, inklusive rækkefølge og den endelige train/test-opdeling.
 
-Det kan vi se i selve data:
+1. Tilpas en lineær regression på de 8 rigtige træningsannoncer alene: husleje ≈ 4.800,94 + 139,6457 × areal.
+2. Beregn residualerne (faktisk leje minus forudsagt leje) for de 8 træningsannoncer.
+3. Generer arealer i intervallet 26–156 m² og vælg tilfældigt en af de 8 residualer. De to rigtige testarealer (85 og 117 m²) udelades fra de syntetiske observationer.
+4. Beregn den syntetiske husleje som regressionslinjens forudsigelse plus den valgte residual. Afrund til nærmeste 50 kr. og afvis dubletter af (areal, husleje) blandt syntetiske rækker.
+5. Generer først 90 rækker med seed 42 (72 train, 18 test) og derefter yderligere 200 med seed 300 (160 train, 40 test). Første batch anvender heltalstrækning med efterfølgende filtrering; anden batch trækker direkte fra de tilladte arealer.
+6. Genskab den historiske rækkefølge og anvend den endelige opdeling på 294 træningsrækker og 6 testrækker. Rækkefølgen er dokumenteret i scriptet med de historiske rækkepositioner.
 
-- Arealerne ligger mellem 26 og 156 m², samme spænd som de rigtige annoncer.
-- Alle lejer er rundet til hele 50 kr.
-- Hældningen er næsten den samme. En lineær tilpasning giver ca. 137 kr./m² for de 10 rigtige og ca. 139 kr./m² for de 290 genererede.
-- De genererede rækker spreder sig ca. 1.400 kr. (standardafvigelse) omkring deres egen linje.
+Verificer fra projektroden (Python 3.10+):
 
-Det ligner en lineær sammenhæng fundet ud fra de rigtige annoncer plus tilfældig støj. Så er datasættet næsten lineært fra starten, og det giver lineær regression en fordel. Det er en begrænsning, vi bør nævne i synopsen.
+```bash
+python experiments/regression/generate_dataset.py
+```
+
+Genskab datasættet i en separat fil uden at overskrive originalen:
+
+```bash
+python experiments/regression/generate_dataset.py --output experiments/regression/dataset_reconstructed.csv
+```
+
+De to rigtige testannoncers huslejer indgår ikke i den rekonstruerede generators regressionslinje eller residualer. De fire syntetiske testobservationer er dog genereret ud fra samme lineære model og residualfordeling som de syntetiske træningsobservationer. De er derfor ikke en uafhængig test af modellens generalisering til virkelige annoncer. Den lineære datagenerering giver regression en strukturel fordel, og resultaterne bør fortolkes med denne begrænsning.
 
 ## Train/test-split
 
