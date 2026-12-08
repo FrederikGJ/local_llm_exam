@@ -33,7 +33,7 @@ Prompterne er på engelsk. I en hurtig prøve før JSON-tvangen svarede `qwen:0.
 
 ## Kør
 
-`docker compose up -d` i `ollama/` henter `qwen3.5:2b` og `bge-m3` (se [`ollama/README.md`](../../ollama/README.md)). Hent `qwen:0.5b` én gang med `docker compose exec ollama ollama pull qwen:0.5b-chat-v1.5-q2_K` i `ollama/`. Python-miljøet er beskrevet i [`../regression/README.md`](../regression/README.md#kør).
+`docker compose up -d model-init` i `ollama/` henter `qwen3.5:2b` og `bge-m3` (se [`ollama/README.md`](../../ollama/README.md)). Hent `qwen:0.5b` én gang med `docker compose exec ollama ollama pull qwen:0.5b-chat-v1.5-q2_K` i `ollama/`. Python-miljøet er beskrevet i [`../regression/README.md`](../regression/README.md#kør).
 
 Script fra projektroden, én kørsel pr. model:
 

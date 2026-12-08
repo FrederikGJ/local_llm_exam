@@ -11,18 +11,35 @@ spørgsmål ─▶ bge-m3-embedding ─▶ cosine mod alle chunks i indekset
 
 ## Kom i gang
 
-Kræver Docker og Python 3.10 eller nyere. Kør alle kommandoer fra projektroden.
+Appen kan køre helt i Docker eller med et Python-miljø, hvor kodeændringer slår igennem uden at bygge et image. Kør alle kommandoer fra projektroden.
+
+### Alt i Docker
+
+Kræver kun Docker. Ollama, backenden og Streamlit-appen kører som gruppen `llm-local` (se [`ollama/README.md`](../ollama/README.md)).
+
+```bash
+cd ollama
+docker compose up -d --build
+```
+
+Første gang hentes `qwen3.5:2b` og `bge-m3` (ca. 4 GB), og søgeindekset bygges. Det tager flere minutter. Åbn derefter http://localhost:8501. API'et ligger på http://localhost:8000.
+
+Næste gang: start gruppen `llm-local` i Docker Desktop eller kør `docker compose start` i `ollama/`. Efter ændringer i koden eller i `viden_bibliotek/` skal imaget bygges igen med `docker compose up -d --build` (se [Efter ændringer i koden](../ollama/README.md#efter-ændringer-i-koden)).
+
+### Med Python-miljø
+
+Kræver Docker og Python 3.10 eller nyere.
 
 1. Start Ollama. Første gang hentes `qwen3.5:2b` og `bge-m3` (ca. 4 GB).
 
    ```bash
    cd ollama
-   docker compose up -d                # starter Ollama i baggrunden og henter modellerne
+   docker compose up -d model-init     # starter kun Ollama i baggrunden og henter modellerne
    docker compose logs -f model-init   # viser hentningen live, vent på "Klar: rag-llm -> ..."
    cd ..
    ```
 
-   `logs -f` er kun til at følge med, så du kan se, hvornår modellerne er klar. Ctrl+C stopper visningen, ikke containerne.
+   `logs -f` er kun til at følge med, så du kan se, hvornår modellerne er klar. Ctrl+C stopper visningen, ikke containerne. Start ikke hele gruppen med `docker compose up -d`, for så optager `rag-api` og `rag-streamlit` port 8000 og 8501. Kører de allerede, så stop dem med `docker compose stop rag-api rag-streamlit`.
 
 2. Opret Python-miljøet og installér pakkerne.
 
@@ -50,7 +67,7 @@ Kræver Docker og Python 3.10 eller nyere. Kør alle kommandoer fra projektroden
    streamlit run rag_appliaction/streamlit_app.py
    ```
 
-Næste gang: `docker compose up -d` i `ollama/`, aktivér `.venv` og kør trin 4 og 5. Stop med Ctrl+C i begge terminaler og `docker compose stop` i `ollama/`.
+Næste gang: `docker compose up -d model-init` i `ollama/`, aktivér `.venv` og kør trin 4 og 5. Stop med Ctrl+C i begge terminaler og `docker compose stop` i `ollama/`.
 
 ## API
 
@@ -161,7 +178,7 @@ De faste svar ved `out_of_scope` og `no_match` er på engelsk, fordi målgruppen
 
 ## Konfiguration
 
-Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP_K = "5"` før `uvicorn`.
+Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP_K = "5"` før `uvicorn`. I Docker sætter [`ollama/docker-compose.yml`](../ollama/docker-compose.yml) `OLLAMA_URL`, `RAG_LLM_MODEL` og `RAG_DB` for `rag-api`. Andre variabler tilføjes under `environment` dér. Streamlit-appen finder backenden via `RAG_API_URL` (standard `http://localhost:8000`).
 
 | Variabel | Standard | Betydning |
 | --- | --- | --- |
@@ -187,6 +204,7 @@ Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP
 | [`llm.py`](llm.py) | Kald til Ollamas chat-API. |
 | [`config.py`](config.py) | Standardværdier og miljøvariabler. |
 | [`evaluate_scope.py`](evaluate_scope.py) | Tjek af tærsklerne på håndmærkede spørgsmål. |
+| [`Dockerfile`](Dockerfile) | Imaget `rag-app`, som `rag-ingest`, `rag-api` og `rag-streamlit` i [`ollama/docker-compose.yml`](../ollama/docker-compose.yml) bruger. |
 
 ## Begrænsninger
 

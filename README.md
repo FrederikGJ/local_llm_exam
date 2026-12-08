@@ -4,7 +4,14 @@ Dette repository er et eksamensprojekt i faget **Lokale LLMs** på uddannelsen *
 
 ## Kom i gang
 
-Se [`rag_appliaction/README.md`](rag_appliaction/README.md#kom-i-gang) for opsætning og start af appen.
+Hele løsningen (Ollama, backend og Streamlit-app) startes i Docker med:
+
+```bash
+cd ollama
+docker compose up -d --build
+```
+
+Åbn derefter http://localhost:8501. Se [`rag_appliaction/README.md`](rag_appliaction/README.md#kom-i-gang) for detaljer og opstart med et Python-miljø.
 
 ## Medvirkende
 
