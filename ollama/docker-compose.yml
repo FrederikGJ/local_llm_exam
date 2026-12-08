@@ -1,4 +1,5 @@
-# Lokal LLM med Ollama. Model og parametre styres fra .env (se .env.example).
+# Lokal LLM med Ollama + RAG-appen (API og Streamlit). Model og parametre styres fra .env (se .env.example).
+# Start alt: docker compose up -d --build   (derefter kan gruppen llm-local startes/stoppes i Docker Desktop)
 name: llm-local
 
 x-ollama-image: &ollama-image ollama/ollama:${OLLAMA_VERSION:-0.40.13}
@@ -39,5 +40,69 @@ services:
     entrypoint: ["/bin/sh", "-c", "tr -d '\\r' < /init-model.sh > /tmp/init-model.sh && sh /tmp/init-model.sh"]
     restart: "no"
 
+  # Engangs-container: bygger søgeindekset med EMBED_MODEL, hvis det ikke findes i volumen rag_index.
+  # Sæt RAG_REINDEX=1 i .env for at bygge det om (fx efter ændringer i viden_bibliotek/).
+  rag-ingest:
+    build: &rag-build
+      context: ..
+      dockerfile: rag_appliaction/Dockerfile
+    image: rag-app:latest
+    depends_on:
+      model-init:
+        condition: service_completed_successfully
+    environment:
+      RAG_REINDEX: ${RAG_REINDEX:-0}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+    volumes:
+      - rag_index:/data
+    command:
+      - sh
+      - -c
+      - |
+        if [ -s /data/knowledge.sqlite3 ] && [ "$$RAG_REINDEX" != "1" ]; then
+          echo "Søgeindekset findes allerede, springer over (sæt RAG_REINDEX=1 for at bygge om)."
+        else
+          python -m rag.ingest --db /data/knowledge.sqlite3 --ollama-url http://ollama:11434 --model "$$EMBED_MODEL"
+        fi
+    restart: "no"
+
+  # Backend (FastAPI): http://localhost:8000/docs
+  rag-api:
+    build: *rag-build
+    image: rag-app:latest
+    container_name: rag-api
+    depends_on:
+      rag-ingest:
+        condition: service_completed_successfully
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      RAG_LLM_MODEL: ${LLM_ALIAS:-rag-llm}
+      RAG_DB: /data/knowledge.sqlite3
+    volumes:
+      - rag_index:/data:ro
+    ports:
+      - "${RAG_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+    restart: "no"
+
+  # Frontend (Streamlit): http://localhost:8501
+  rag-streamlit:
+    image: rag-app:latest
+    container_name: rag-streamlit
+    depends_on:
+      rag-api:
+        condition: service_healthy
+    environment:
+      RAG_API_URL: http://rag-api:8000
+    ports:
+      - "${RAG_UI_PORT:-8501}:8501"
+    command: ["streamlit", "run", "rag_appliaction/streamlit_app.py", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true"]
+    restart: "no"
+
 volumes:
   ollama_data:
+  rag_index: # søgeindekset fra rag-ingest

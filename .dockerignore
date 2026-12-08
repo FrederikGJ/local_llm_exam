@@ -1,0 +1,7 @@
+# Build-context for rag_appliaction/Dockerfile er projektroden. Kun rag/ og rag_appliaction/ skal med.
+*
+!rag/
+!rag_appliaction/
+**/__pycache__
+**/*.py[cod]
+rag_appliaction/Dockerfile
