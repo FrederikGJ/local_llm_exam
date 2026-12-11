@@ -73,7 +73,7 @@ class KnowledgeIndex:
         with self._lock:
             if stamp != self._stamp:
                 try:
-                    read_only = f"{self.database.resolve().as_uri()}?mode=ro"
+                    read_only = f"{self.database.resolve().as_uri()}?mode=ro" #?mode=ro er at åbne SQLite i read only
                     with closing(sqlite3.connect(read_only, uri=True)) as connection:
                         model, = connection.execute("SELECT embedding_model FROM rag_index").fetchone()
                         rows = connection.execute(
@@ -89,6 +89,7 @@ class KnowledgeIndex:
                 self._stamp = stamp
             return self._chunks
 
+    # stats bruges kun af health api kald 
     def stats(self) -> dict[str, object]:
         chunks = self._load()
         return {
