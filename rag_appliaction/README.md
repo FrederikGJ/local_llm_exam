@@ -1,6 +1,6 @@
 # RAG-applikation: Ny i Danmark
 
-Appen besvarer spørgsmål om at flytte til og bo i Danmark ud fra vidensbiblioteket i [`viden_bibliotek/`](viden_bibliotek/) og viser kildelinks til svaret. Biblioteket er tekstudtræk af 12 engelsksprogede PDF-vejledninger fra danske myndigheder, kommuner, en uddannelsesinstitution og EU-Kommissionen. Titel, udgiver og link for hver står i [`scripts/pdf_sources.json`](../scripts/pdf_sources.json). Svarene genereres af den lokale LLM i Ollama. Backenden (FastAPI) sender svaret som JSON, og Streamlit-appen viser det. Spørgsmål uden for emnet og spørgsmål, som kilderne ikke dækker, får et fast svar uden kilder.
+Appen besvarer spørgsmål om at flytte til og bo i Danmark ud fra vidensbiblioteket i [`viden_bibliotek/`](viden_bibliotek/) og viser kildelinks til svaret. Biblioteket er tekstudtræk af 12 engelsksprogede PDF-vejledninger fra danske myndigheder, kommuner, en uddannelsesinstitution og EU-Kommissionen. Titel, udgiver og link for hver står i [`scripts/pdf_sources.json`](../scripts/pdf_sources.json). Svarene genereres af den lokale LLM i Ollama. Backenden (FastAPI) sender svaret som JSON, og Streamlit-appen viser det. Til sammenligning kan Mistrals cloud-model skrive svaret i stedet, hvis backenden har en API-nøgle (se [Sammenligning med Mistral](#sammenligning-med-mistral-valgfri)). Spørgsmål uden for emnet og spørgsmål, som kilderne ikke dækker, får et fast svar uden kilder.
 
 ```text
 spørgsmål ─▶ bge-m3-embedding ─▶ cosine mod alle chunks i indekset
@@ -85,6 +85,12 @@ Request:
 { "question": "How much holiday am I entitled to when working in Denmark?" }
 ```
 
+| Felt | Standard | Betydning |
+| --- | --- | --- |
+| `question` | påkrævet | Spørgsmålet, 1-1000 tegn. |
+| `use_rag` | `true` | `false` springer retrieval over, og modellen svarer ud fra sin egen viden uden kilder. |
+| `llm` | `"local"` | `"local"`: den lokale LLM i Ollama. `"mistral"`: Mistrals cloud-API, kun til sammenligning (se [Sammenligning med Mistral](#sammenligning-med-mistral-valgfri)). |
+
 Response (forkortet, `answer` viser formatet og ikke et rigtigt modelsvar):
 
 ```json
@@ -103,7 +109,8 @@ Response (forkortet, `answer` viser formatet og ikke et rigtigt modelsvar):
       "text": "... According to Danish holiday rules, you have, as a worker, an entitlement ..."
     }
   ],
-  "retrieval": { "top_score": 0.7985, "median_score": 0.5675 }
+  "retrieval": { "top_score": 0.7985, "median_score": 0.5675 },
+  "llm_model": "rag-llm"
 }
 ```
 
@@ -124,13 +131,13 @@ Felter i `sources`:
 | `score` | Cosine similarity mellem spørgsmålet og den bedste tekstbid fra kilden. |
 | `text` | Teksten, LLM'en fik fra kilden. Kan vises som uddrag. |
 
-En kilde er én side i en PDF. Flere chunks fra samme side samles i én kilde. `retrieval` viser, hvordan spørgsmålet blev vurderet (se nedenfor), og kan ignoreres af frontenden.
+En kilde er én side i en PDF. Flere chunks fra samme side samles i én kilde. `retrieval` viser, hvordan spørgsmålet blev vurderet (se nedenfor), og kan ignoreres af frontenden. `llm_model` er den model, der fik spørgsmålet, fx `rag-llm` eller `ministral-14b-2512`. Den er `null`, når spørgsmålet blev stoppet ved retrieval, og ingen LLM blev kaldt.
 
-Fejl: `422`, hvis `question` mangler, er tom eller er over 1000 tegn. `503` med `detail`, hvis indekset mangler, eller Ollama ikke svarer.
+Fejl: `422`, hvis `question` mangler, er tom eller er over 1000 tegn, eller hvis `llm` ikke er `local` eller `mistral`. `400`, hvis `llm` er `mistral`, men backenden ikke har `MISTRAL_API_KEY`. `503` med `detail`, hvis indekset mangler, Ollama ikke svarer, eller Mistral giver en fejl (forkert nøgle, rate limit eller netværk).
 
 ### `GET /api/health`
 
-Svarer `200` med `"ok": true`, når indekset er indlæst, og Ollama har både LLM- og embeddingmodellen. Ellers `503` med en liste i `problems`.
+Svarer `200` med `"ok": true`, når indekset er indlæst, og Ollama har både LLM- og embeddingmodellen. Ellers `503` med en liste i `problems`. `mistral_model` er Mistral-modellen, når backenden har en nøgle, ellers `null`. Health kalder aldrig Mistral, fordi Streamlit kalder health ved hvert klik og ellers hurtigt ville ramme Mistrals rate limit. En forkert nøgle viser sig derfor først ved det første spørgsmål.
 
 ## Out-of-scope og no-match
 
@@ -163,6 +170,21 @@ Trin 3 er testet i én kørsel med `qwen3.5:2b` på de 13 spørgsmål fra begge 
 - **5 af 13 fik et svar, de ikke skulle have.** Ved åbningstiderne for Borgerservice i Sønderborg brugte modellen tandlægevagtens åbningstid i Aarhus (lørdag 10-13) fra en adresseside og henviste til `www.sodborg.dk`, som ikke står i kilderne. Ved »Can I get a CPR number if I live in an Airbnb?« svarede den ja, selvom de kilder, den fik, ikke nævner Airbnb. Ved registrering af en båd opfandt den en fremgangsmåde og en myndighed (»Marinestyrelsen«) ud fra en side om indregistrering af biler. Ved dansk statsborgerskab blandede den registrering som borger sammen med statsborgerskab. Ved »Who is the best football player in the world?« svarede den ud fra en side om danske sportsfolk i »Live and Work in Denmark«.
 - **Alle 7 kontrolspørgsmål blev besvaret** med henvisninger, men kun to holdt: svaret om sygedagpenge havde reglen rigtigt (op til 22 uger inden for 9 måneder), og svaret om batterier var rigtigt i hovedsagen. Ved »How do I get a CPR number?« hentede retrieval fire næsten ens adressesider fra »Welcome to Denmark« i stedet for siden om registrering, og modellen skrev, at man skal ringe 112 til »International Citizen Service Accident & Emergency line«, fordi adresselisten nævner ambulance lige efter CPR-ansøgning. Den længere formulering »How do I register for a CPR number when I move to Denmark?« henter i stedet siderne om registrering og gav et brugbart svar i to kørsler, så det er den, appen bruger som eksempel. Ved feriespørgsmålet gjorde den de tre ugers hovedferie til tre ekstra uger. Af de tre danske spørgsmål blev to besvaret på dansk, men med fejl og opfundne ord som »madavfall« og »afseptalt«, og »Hvordan får jeg et sundhedskort?« blev besvaret på engelsk med fremgangsmåden for grænsependlere.
 
+## Sammenligning med Mistral (valgfri)
+
+Opgaven kræver, at appens svar kommer fra en lokal LLM. Det gør de som standard. Mistral er et sammenligningsværktøj og ikke en del af kerneløsningen: samme retrieval, samme kilder og samme 4T-prompt, men en større model i skyen til at skrive svaret. Forskellen på svarene skyldes derfor kun modellen.
+
+- **Modellen** er Ministral 3 14B (`ministral-14b-2512`). Den har åbne vægte ligesom modellerne i Ollama, men er 7 gange større end `qwen3.5:2b`. Den kunne i princippet køre lokalt, men kræver langt mere RAM, end Docker har på en laptop.
+- **Embeddings forbliver lokale.** Ollama skal stadig køre for `bge-m3`, fordi indekset og tærsklerne bygger på den. Når Mistral er valgt, kaldes `rag-llm` ikke, og Ollama unloader den efter `OLLAMA_KEEP_ALIVE`.
+- **I appen** har sidebaren to toggles, **Local LLM** og **Mistral (cloud)**, som altid står modsat hinanden. Local LLM er slået til ved start. Uden nøgle på backenden er begge grå, og Local LLM er slået til. Under hvert svar står den model, der skrev det.
+- **Privatliv:** spørgsmålet og kildeteksterne sendes til Mistral. Nøglen findes kun i `rag-api` og sendes aldrig til frontenden.
+
+Slå det til ved at skrive nøglen fra [console.mistral.ai](https://console.mistral.ai) i `ollama/.env` (se [`ollama/README.md`](../ollama/README.md#mistral-valgfri)) og køre `docker compose up -d` i `ollama/`. Med Python-miljøet læser `uvicorn` ikke `.env` selv. Kør `set -a; source ollama/.env; set +a` i terminal 1, før `uvicorn` startes. Streamlit skal ikke bruge nøglen.
+
+```bash
+curl -X POST http://localhost:8000/api/answer -H "Content-Type: application/json" -d '{"question": "How long can I get sickness benefit?", "llm": "mistral"}'
+```
+
 ## Prompt og 4T
 
 Prompten står i [`prompts.py`](prompts.py). Kilderne sendes nummererede i brugerbeskeden, fx `[1] Rules and rights - when working in Denmark (Page 4)` efterfulgt af teksten.
@@ -178,7 +200,7 @@ De faste svar ved `out_of_scope` og `no_match` er på engelsk, fordi målgruppen
 
 ## Konfiguration
 
-Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP_K = "5"` før `uvicorn`. I Docker sætter [`ollama/docker-compose.yml`](../ollama/docker-compose.yml) `OLLAMA_URL`, `RAG_LLM_MODEL` og `RAG_DB` for `rag-api`. Andre variabler tilføjes under `environment` dér. Streamlit-appen finder backenden via `RAG_API_URL` (standard `http://localhost:8000`).
+Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP_K = "5"` før `uvicorn`. I Docker sætter [`ollama/docker-compose.yml`](../ollama/docker-compose.yml) `OLLAMA_URL`, `RAG_LLM_MODEL`, `RAG_DB`, `MISTRAL_API_KEY` og `MISTRAL_MODEL` for `rag-api`. Andre variabler tilføjes under `environment` dér. Streamlit-appen finder backenden via `RAG_API_URL` (standard `http://localhost:8000`).
 
 | Variabel | Standard | Betydning |
 | --- | --- | --- |
@@ -190,18 +212,22 @@ Miljøvariabler. Uden dem bruges standardværdierne. I PowerShell: `$env:RAG_TOP
 | `RAG_SCOPE_MIN_SCORE` | `0.55` | Under denne bedste score er et spørgsmål uden relevante chunks `out_of_scope`. |
 | `RAG_MAX_ANSWER_TOKENS` | `400` | Loft over svarets længde, så en model, der gentager sig selv, stopper. |
 | `RAG_CORS_ORIGINS` | `*` | Kommasepareret liste over tilladte frontend-adresser, fx `http://localhost:5173`. |
+| `MISTRAL_API_KEY` | tom | Nøgle til Mistrals API. Tom betyder, at Mistral er slået fra, og at appen kun bruger den lokale model. |
+| `MISTRAL_MODEL` | `ministral-14b-2512` | Mistral-modellen. Låst til en bestemt version, så svarene kan genskabes. |
+| `MISTRAL_URL` | `https://api.mistral.ai/v1` | Mistrals API. |
+| `MISTRAL_TEMPERATURE` | `0.2` | Samme som `LLM_TEMPERATURE` for `rag-llm`, så modellerne sammenlignes på lige vilkår. |
 
 ## Filer
 
 | Fil | Indhold |
 | --- | --- |
-| [`streamlit_app.py`](streamlit_app.py) | Streamlit-appen. Kalder kun API'et og viser svar, kilder og retrieval-scorer. |
+| [`streamlit_app.py`](streamlit_app.py) | Streamlit-appen. Kalder kun API'et og viser svar, kilder og retrieval-scorer. Har togglene til valg af model. |
 | [`api.py`](api.py) | FastAPI-appen med `/api/answer` og `/api/health`. |
 | [`schemas.py`](schemas.py) | JSON-kontrakten med frontenden (request og response). |
 | [`pipeline.py`](pipeline.py) | Flowet: retrieval, vurdering af relevans, kilder, LLM-kald og `NO_ANSWER`. |
 | [`retrieval.py`](retrieval.py) | Indlæser indekset og rangerer chunks efter cosine similarity. |
 | [`prompts.py`](prompts.py) | Systemprompten med 4T og de faste svar. |
-| [`llm.py`](llm.py) | Kald til Ollamas chat-API. |
+| [`llm.py`](llm.py) | Kald til Ollamas chat-API og (valgfrit) Mistrals. |
 | [`config.py`](config.py) | Standardværdier og miljøvariabler. |
 | [`evaluate_scope.py`](evaluate_scope.py) | Tjek af tærsklerne på håndmærkede spørgsmål. |
 | [`Dockerfile`](Dockerfile) | Imaget `rag-app`, som `rag-ingest`, `rag-api` og `rag-streamlit` i [`ollama/docker-compose.yml`](../ollama/docker-compose.yml) bruger. |

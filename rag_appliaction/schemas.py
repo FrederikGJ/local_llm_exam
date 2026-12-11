@@ -5,11 +5,17 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 Status = Literal["answered", "no_match", "out_of_scope"]
+LlmChoice = Literal["local", "mistral"]
 
 
 class AnswerRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
     use_rag: bool = Field(True, description="False skips retrieval: the LLM answers from its own knowledge only.")
+    llm: LlmChoice = Field(
+        "local",
+        description="local: the local LLM in Ollama. mistral: Mistral's cloud API, for comparison only. "
+        "Retrieval, sources and prompt are the same. Needs MISTRAL_API_KEY on the backend.",
+    )
 
     model_config = {
         "json_schema_extra": {"examples": [{"question": "How do I register for a CPR number when I move to Denmark?"}]}
@@ -43,6 +49,10 @@ class AnswerResponse(BaseModel):
     answer: str = Field(description="The answer with citations like [1], or a fixed reply when not answered.")
     sources: list[Source] = Field(description="The sources the answer is based on. Empty unless status is answered.")
     retrieval: Retrieval | None = Field(description="Retrieval scores. Null when use_rag is false.")
+    llm_model: str | None = Field(
+        description="The model that was asked, e.g. rag-llm or ministral-14b-2512. "
+        "Null when no LLM was called (stopped at retrieval)."
+    )
 
 
 class IndexInfo(BaseModel):
@@ -52,7 +62,10 @@ class IndexInfo(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    ok: bool = Field(description="True when the index is loaded and Ollama has both models.")
-    llm_model: str
+    ok: bool = Field(description="True when the index is loaded and Ollama has both models. Mistral is not checked.")
+    llm_model: str = Field(description="The local chat model in Ollama.")
+    mistral_model: str | None = Field(
+        description="The model used when llm is mistral. Null when MISTRAL_API_KEY is not set."
+    )
     index: IndexInfo | None
     problems: list[str] = Field(description="What is missing when ok is false.")

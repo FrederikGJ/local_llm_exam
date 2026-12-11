@@ -45,6 +45,26 @@ docker compose up -d --build
 
 Play i Docker Desktop bygger ikke imaget igen. Er `viden_bibliotek/` ændret, skal indekset også bygges om. Sæt `RAG_REINDEX=1` i `.env`, kør kommandoen ovenfor, og sæt den tilbage til `0`. Ellers bygges indekset om ved hver start.
 
+### Mistral (valgfri)
+
+Appen kan bruge Mistrals cloud-model `ministral-14b-2512` i stedet for `rag-llm` til at skrive svaret, kun til sammenligning (se [`rag_appliaction/README.md`](../rag_appliaction/README.md#sammenligning-med-mistral-valgfri)). Skriv nøglen fra [console.mistral.ai](https://console.mistral.ai) i `.env`:
+
+```dotenv
+MISTRAL_API_KEY=din-nøgle
+MISTRAL_MODEL=ministral-14b-2512
+```
+
+Kør derefter `docker compose up -d`. Det genskaber `rag-api` med nøglen. Når kun `.env` er ændret, skal imaget ikke bygges igen. Uden nøgle er Mistral-togglen i appen grå, og alt kører lokalt som før. Nøglen gives kun til `rag-api`. Del ikke output fra `docker inspect rag-api`, for det viser den i klartekst.
+
+Test nøglen, før appen bruger den (fra projektroden):
+
+```bash
+set -a; source ollama/.env; set +a
+curl -s https://api.mistral.ai/v1/models -H "Authorization: Bearer $MISTRAL_API_KEY" | grep -o '"ministral-14b-[^"]*"' | sort -u
+```
+
+Viser den `ministral-14b-2512`, virker både nøglen og modellen. Viser den ingenting, så kør `curl` uden `| grep …` og se fejlen. `Unauthorized` betyder forkert nøgle.
+
 ### Kun Ollama
 
 Til Python-miljøet i [`rag_appliaction/README.md`](../rag_appliaction/README.md#med-python-miljø) og til `experiments/`:

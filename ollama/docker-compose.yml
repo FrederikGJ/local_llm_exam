@@ -78,6 +78,9 @@ services:
       OLLAMA_URL: http://ollama:11434
       RAG_LLM_MODEL: ${LLM_ALIAS:-rag-llm}
       RAG_DB: /data/knowledge.sqlite3
+      # Mistral (cloud), kun til sammenligning. Nøglen kommer fra .env og findes kun i denne container.
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-} # tom = Mistral slået fra, og appen bruger kun den lokale model
+      MISTRAL_MODEL: ${MISTRAL_MODEL:-ministral-14b-2512}
     volumes:
       - rag_index:/data:ro
     ports:

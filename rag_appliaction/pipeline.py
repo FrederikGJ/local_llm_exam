@@ -4,9 +4,12 @@
 2. Relevant chunks are those whose score beats the question's median score by `min_margin`.
    None relevant: the question is out of scope if even the best score is low, otherwise no match.
 3. The relevant chunks become numbered sources, one per document page or section.
-4. The local LLM answers from the sources only, or replies NO_ANSWER (another no match).
+4. The LLM answers from the sources only, or replies NO_ANSWER (another no match).
 
 With use_rag=False, steps 1-3 are skipped: the same LLM answers the bare question with SYSTEM_PROMPT_WITHOUT_RAG.
+
+llm picks the chat model: "local" (rag-llm in Ollama, the default) or "mistral" (Mistral's cloud API, for comparison).
+Everything else, including retrieval with bge-m3 in Ollama and the prompt, is the same for both.
 """
 
 import re
@@ -14,13 +17,13 @@ from typing import Literal
 
 from rag.ingest import OVERLAP_WORDS
 
-from . import llm
+from . import llm as llm_client
 from .config import Settings
 from .prompts import (
     NO_ANSWER, NO_MATCH_REPLY, OUT_OF_SCOPE_REPLY, SYSTEM_PROMPT, SYSTEM_PROMPT_WITHOUT_RAG, build_user_prompt,
 )
 from .retrieval import Hit, IndexedChunk, KnowledgeIndex, SearchResult
-from .schemas import AnswerResponse, Retrieval, Source
+from .schemas import AnswerResponse, LlmChoice, Retrieval, Source
 
 CITATION = re.compile(r"\[(\d+)\]")
 
@@ -85,42 +88,42 @@ class AnswerService:
         self.settings = settings
         self.index = KnowledgeIndex(settings.database, settings.ollama_url)
 
-    def answer(self, question: str, use_rag: bool = True) -> AnswerResponse:
+    def answer(self, question: str, use_rag: bool = True, llm: LlmChoice = "local") -> AnswerResponse:
         settings = self.settings
         if not use_rag:
-            return self.answer_without_rag(question)
+            return self.answer_without_rag(question, llm)
         result = self.index.search(question, settings.top_k)
         retrieval = Retrieval(top_score=round(result.top_score, 4), median_score=round(result.median_score, 4))
 
         verdict = retrieval_verdict(result, settings)
         if verdict == "out_of_scope":
-            return AnswerResponse(status="out_of_scope", answer=OUT_OF_SCOPE_REPLY, sources=[], retrieval=retrieval)
+            return AnswerResponse(
+                status="out_of_scope", answer=OUT_OF_SCOPE_REPLY, sources=[], retrieval=retrieval, llm_model=None,
+            )
         if verdict == "no_match":
-            return AnswerResponse(status="no_match", answer=NO_MATCH_REPLY, sources=[], retrieval=retrieval)
+            return AnswerResponse(
+                status="no_match", answer=NO_MATCH_REPLY, sources=[], retrieval=retrieval, llm_model=None,
+            )
 
         relevant = [hit for hit in result.hits if hit.score - result.median_score >= settings.min_margin]
         sources = group_sources(relevant)
         prompt = build_user_prompt(question, [(s.id, f"{s.title} ({s.location})", s.text) for s in sources])
-        reply = llm.chat(
-            SYSTEM_PROMPT, prompt,
-            model=settings.llm_model, base_url=settings.ollama_url, max_tokens=settings.max_answer_tokens,
-        )
+        reply, model = llm_client.chat(SYSTEM_PROMPT, prompt, llm=llm, settings=settings)
         if not reply or NO_ANSWER in reply:
-            return AnswerResponse(status="no_match", answer=NO_MATCH_REPLY, sources=[], retrieval=retrieval)
+            return AnswerResponse(
+                status="no_match", answer=NO_MATCH_REPLY, sources=[], retrieval=retrieval, llm_model=model,
+            )
         return AnswerResponse(
             status="answered",
             answer=drop_unknown_citations(reply, len(sources)),
             sources=sources,
             retrieval=retrieval,
+            llm_model=model,
         )
 
-    def answer_without_rag(self, question: str) -> AnswerResponse:
+    def answer_without_rag(self, question: str, llm: LlmChoice = "local") -> AnswerResponse:
         """Same model, settings and 4T's, but no retrieval, no sources and no grounding rules."""
-        settings = self.settings
-        reply = llm.chat(
-            SYSTEM_PROMPT_WITHOUT_RAG, question,
-            model=settings.llm_model, base_url=settings.ollama_url, max_tokens=settings.max_answer_tokens,
-        )
+        reply, model = llm_client.chat(SYSTEM_PROMPT_WITHOUT_RAG, question, llm=llm, settings=self.settings)
         if not reply:
-            return AnswerResponse(status="no_match", answer=NO_MATCH_REPLY, sources=[], retrieval=None)
-        return AnswerResponse(status="answered", answer=reply, sources=[], retrieval=None)
+            return AnswerResponse(status="no_match", answer=NO_MATCH_REPLY, sources=[], retrieval=None, llm_model=model)
+        return AnswerResponse(status="answered", answer=reply, sources=[], retrieval=None, llm_model=model)
