@@ -165,7 +165,7 @@ def chunk_text(text: str) -> Iterator[str]:
 
 
 def read_chunks(path: Path, source_dir: Path) -> Iterator[Chunk]:
-    """Læs én .txt-fil, og giv dens chunks ét ad gangen, hvert med titel, side og link til kilden.
+    """Læs én .txt-fil, og del den i chunks med titel, side og link til kilden.
 
     Et chunk går aldrig på tværs af to sider. Derfor kan et svar henvise til den præcise side.
     """
