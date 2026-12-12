@@ -1,4 +1,4 @@
-"""Settings for the backend. Every value can be overridden with an environment variable."""
+"""Indstillingerne for backenden. Hver værdi kan ændres med en miljøvariabel, uden at koden skal røres."""
 
 import os
 from dataclasses import dataclass, field
@@ -10,29 +10,31 @@ from rag.ingest import DEFAULT_DATABASE
 
 @dataclass(frozen=True)
 class Settings:
-    ollama_url: str
-    llm_model: str
-    database: Path
-    top_k: int
-    # A chunk counts as relevant when its cosine score beats the median score of all chunks
-    # for the same question by at least this margin. See README.md for how it was chosen.
+    ollama_url: str  # Hvor Ollama kører. Bruges både til embedding og til den lokale sprogmodel.
+    llm_model: str  # Den lokale sprogmodel i Ollama. rag-llm er et alias, som ollama/init-model.sh opretter.
+    database: Path  # SQLite-filen med indekset, som rag/ingest.py bygger.
+    top_k: int  # Højst så mange chunks kan blive til kilder for ét spørgsmål.
+    # Et chunk er relevant, når dets cosine-score ligger mindst så meget over medianen af scoren
+    # for alle chunks på samme spørgsmål. README.md beskriver, hvordan værdien er valgt.
     min_margin: float
-    # When nothing is relevant, a top score below this means the question is out of scope.
+    # Når intet er relevant: en bedste score under denne grænse betyder, at spørgsmålet er uden for emnet.
     scope_min_score: float
-    max_answer_tokens: int
-    cors_origins: list[str]
-    # Mistral's cloud API, optional and only for comparison with the local model. Empty key = turned off.
-    mistral_api_key: str = field(repr=False)  # repr=False: the key never shows up when Settings is printed or logged
+    max_answer_tokens: int  # Loft over svarets længde. Det samme for den lokale model og Mistral.
+    cors_origins: list[str]  # De websider, der må kalde API'et fra en browser. * betyder alle.
+    # Mistrals API i skyen. Det er valgfrit og kun til sammenligning med den lokale model. Tom nøgle = slået fra.
+    mistral_api_key: str = field(repr=False)  # repr=False: nøglen kommer aldrig med, når Settings printes eller logges.
     mistral_model: str
     mistral_url: str
     mistral_temperature: float
 
     @property
     def mistral_enabled(self) -> bool:
+        """Mistral kan kun vælges, når backenden har fået en nøgle."""
         return bool(self.mistral_api_key)
 
 
 def load_settings() -> Settings:
+    """Læs indstillingerne fra miljøvariablerne. Er en variabel ikke sat, bruges standardværdien her."""
     env = os.environ.get
     return Settings(
         ollama_url=env("OLLAMA_URL", DEFAULT_OLLAMA_URL),
@@ -44,9 +46,9 @@ def load_settings() -> Settings:
         max_answer_tokens=int(env("RAG_MAX_ANSWER_TOKENS", "400")),
         cors_origins=[origin.strip() for origin in env("RAG_CORS_ORIGINS", "*").split(",") if origin.strip()],
         mistral_api_key=env("MISTRAL_API_KEY", "").strip(),
-        # Ministral 3 14B, pinned to the December 2025 version so the answers can be reproduced.
+        # Ministral 3 14B, låst til versionen fra december 2025, så svarene kan genskabes.
         mistral_model=env("MISTRAL_MODEL", "ministral-14b-2512"),
         mistral_url=env("MISTRAL_URL", "https://api.mistral.ai/v1"),
-        # Same as LLM_TEMPERATURE for rag-llm, so the two models are compared on equal terms.
+        # Samme værdi som LLM_TEMPERATURE for rag-llm, så de to modeller sammenlignes på lige vilkår.
         mistral_temperature=float(env("MISTRAL_TEMPERATURE", "0.2")),
     )
