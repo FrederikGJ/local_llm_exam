@@ -48,8 +48,7 @@ def chat_ollama(system: str, user: str, *, model: str, base_url: str, max_tokens
         "model": model,
         "messages": chat_messages(system, user),
         "stream": False,  # Hele svaret kommer på én gang i stedet for ord for ord.
-        # Tænkende modeller (fx qwen3.5) tænker som standard og kan bruge hele token-budgettet på det,
-        # så svaret bliver tomt. Modeller uden tænkning ignorerer indstillingen.
+        # Tænkende modeller (fx qwen3.5) tænker som standard og kan bruge hele token-budgettet på det.
         "think": False,
         # Loft over svarets længde, så en lille model, der begynder at gentage sig selv, bliver stoppet i tide.
         "options": {"num_predict": max_tokens},

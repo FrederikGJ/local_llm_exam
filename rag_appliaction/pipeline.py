@@ -56,12 +56,12 @@ def retrieval_verdict(result: SearchResult, settings: Settings) -> Literal["rele
     return "no_match"
 
 
-def relevant_hits(result: SearchResult, settings: Settings) -> list[Hit]:
-    """De af de bedste chunks, der selv ligger mindst min_margin over medianen. Kun de bliver til kilder."""
-    return [hit for hit in result.hits if hit.score - result.median_score >= settings.min_margin]
-
-
 # ---------- Trin 3: fra chunks til nummererede kilder ----------
+
+
+def relevant_hits(result: SearchResult, settings: Settings) -> list[Hit]:
+    """Returnerer de hits, hvis score ligger mindst min_margin over resultatets medianscore. Kun disse hits bruges som kilder."""
+    return [hit for hit in result.hits if hit.score - result.median_score >= settings.min_margin]
 
 
 def location(chunk: IndexedChunk) -> str:
