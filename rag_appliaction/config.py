@@ -13,9 +13,7 @@ class Settings:
     ollama_url: str  # Hvor Ollama kører. Bruges både til embedding og til den lokale sprogmodel.
     llm_model: str  # Den lokale sprogmodel i Ollama. rag-llm er et alias, som ollama/init-model.sh opretter.
     database: Path  # SQLite-filen med indekset, som rag/ingest.py bygger.
-    top_k: int  # Højst så mange chunks kan blive til kilder for ét spørgsmål.
-    # Et chunk er relevant, når dets cosine-score ligger mindst så meget over medianen af scoren
-    # for alle chunks på samme spørgsmål. README.md beskriver, hvordan værdien er valgt.
+    top_k: int  # Max antal chunks der kan blive til kilder for ét spørgsmål.
     min_margin: float
     # Når intet er relevant: en bedste score under denne grænse betyder, at spørgsmålet er uden for emnet.
     scope_min_score: float
